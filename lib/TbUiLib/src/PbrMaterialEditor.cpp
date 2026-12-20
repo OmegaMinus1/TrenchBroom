@@ -29,6 +29,8 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
@@ -38,6 +40,8 @@
 
 #include "fs/FileSystem.h"
 #include "fs/PathInfo.h"
+#include "fs/PathMatcher.h"
+#include "fs/TraversalMode.h"
 #include "mdl/AssetManager.h"
 #include "mdl/GameConfig.h"
 #include "mdl/GameInfo.h"
@@ -140,6 +144,13 @@ void PbrMaterialEditor::setImageSearchPaths(
   std::vector<std::filesystem::path> imageSearchPaths)
 {
   m_imageSearchPaths = std::move(imageSearchPaths);
+}
+
+void PbrMaterialEditor::setGameImageLister(
+  std::function<std::vector<std::string>()> gameImageLister)
+{
+  m_gameImageLister = std::move(gameImageLister);
+  m_gameImages.reset();
 }
 
 void PbrMaterialEditor::setPreviewWidget(QWidget* previewWidget)
@@ -420,7 +431,7 @@ QWidget* PbrMaterialEditor::createRowEditor(Row& row)
 
     auto* browseButton = new QToolButton{};
     browseButton->setText("...");
-    browseButton->setToolTip(tr("Choose an image file"));
+    browseButton->setToolTip(tr("Choose an image from the game or a folder"));
     connect(browseButton, &QToolButton::clicked, this, [&, key]() {
       if (const auto* r = findRow(key))
       {
@@ -497,6 +508,77 @@ void PbrMaterialEditor::updateSourceLabel()
 }
 
 void PbrMaterialEditor::browseImage(const Row& row)
+{
+  if (!m_gameImageLister)
+  {
+    browseImageOnDisk(row);
+    return;
+  }
+
+  auto menu = QMenu{this};
+  auto* inGame = menu.addAction(tr("From the Game's Files (Packages Too)..."));
+  auto* onDisk = menu.addAction(tr("From a Folder..."));
+  const auto* chosen = menu.exec(QCursor::pos());
+  if (chosen == inGame)
+  {
+    browseImageInGame(row);
+  }
+  else if (chosen == onDisk)
+  {
+    browseImageOnDisk(row);
+  }
+}
+
+void PbrMaterialEditor::browseImageInGame(const Row& row)
+{
+  if (!m_gameImages)
+  {
+    m_gameImages = m_gameImageLister();
+  }
+
+  auto dialog = QDialog{this};
+  dialog.setWindowTitle(tr("Choose %1").arg(QString::fromStdString(row.key)));
+  auto* filter = new QLineEdit{};
+  filter->setPlaceholderText(tr("Filter"));
+  filter->setClearButtonEnabled(true);
+  auto* list = new QListWidget{};
+  for (const auto& image : *m_gameImages)
+  {
+    list->addItem(QString::fromStdString(image));
+  }
+  if (const auto current = row.lineEdit->text(); !current.isEmpty())
+  {
+    if (const auto found = list->findItems(current, Qt::MatchExactly); !found.isEmpty())
+    {
+      list->setCurrentItem(found.front());
+    }
+  }
+  auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel};
+  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  connect(list, &QListWidget::itemDoubleClicked, &dialog, &QDialog::accept);
+  connect(filter, &QLineEdit::textChanged, list, [list](const QString& text) {
+    for (int i = 0; i < list->count(); ++i)
+    {
+      auto* item = list->item(i);
+      item->setHidden(!item->text().contains(text, Qt::CaseInsensitive));
+    }
+  });
+
+  auto* layout = new QVBoxLayout{};
+  layout->addWidget(filter);
+  layout->addWidget(list, 1);
+  layout->addWidget(buttons);
+  dialog.setLayout(layout);
+  dialog.resize(480, 520);
+
+  if (dialog.exec() == QDialog::Accepted && list->currentItem())
+  {
+    setMaterialAttribute(row.key, list->currentItem()->text().toStdString());
+  }
+}
+
+void PbrMaterialEditor::browseImageOnDisk(const Row& row)
 {
   const auto startDir =
     m_imageSearchPaths.empty() ? QString{} : pathAsQString(m_imageSearchPaths.back());
@@ -584,6 +666,27 @@ PbrMaterialEditor* createPbrMaterialEditor(
     searchPaths.push_back(gamePath / enabledMod);
   }
   editor->setImageSearchPaths(std::move(searchPaths));
+
+  // the game's file system reads inside .pak and .pkz packages, which a file dialog cannot
+  editor->setGameImageLister([&fileSystem]() {
+    auto images = std::vector<std::string>{};
+    const auto matcher = fs::makeExtensionPathMatcher({".tga", ".png", ".jpg"});
+    for (const auto* dir : {"textures", "models", "env", "pics", "sprites"})
+    {
+      if (fileSystem.pathInfo(dir) == fs::PathInfo::Directory)
+      {
+        for (const auto& path :
+             fileSystem.find(dir, fs::TraversalMode::Recursive, matcher)
+               | kdl::value_or(std::vector<std::filesystem::path>{}))
+        {
+          images.push_back(path.generic_string());
+        }
+      }
+    }
+    std::ranges::sort(images);
+    images.erase(std::unique(images.begin(), images.end()), images.end());
+    return images;
+  });
 
   return editor;
 }

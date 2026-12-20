@@ -24,6 +24,8 @@
 #include "mdl/PbrMaterialEditModel.h"
 
 #include <filesystem>
+#include <optional>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -72,6 +74,8 @@ private:
 
   mdl::PbrMaterialEditModel m_model;
   std::vector<std::filesystem::path> m_imageSearchPaths;
+  std::function<std::vector<std::string>()> m_gameImageLister;
+  std::optional<std::vector<std::string>> m_gameImages;
   std::vector<Row> m_rows;
   QLabel* m_sourceLabel = nullptr;
   QVBoxLayout* m_previewLayout = nullptr;
@@ -89,6 +93,13 @@ public:
    * chosen file's path relative to the folder that holds it.
    */
   void setImageSearchPaths(std::vector<std::filesystem::path> imageSearchPaths);
+
+  /**
+   * Lists the images the game can load, packages (.pak, .pkz) included, as game paths.
+   * With it, the browse button also offers a pick from the game's files; it is called
+   * once, when that is first chosen.
+   */
+  void setGameImageLister(std::function<std::vector<std::string>()> gameImageLister);
 
   /**
    * Hook for a preview of the material on a sphere or cube, away from the map. Replaces
@@ -128,6 +139,8 @@ private:
   void updateRow(const Row& row);
   void updateSourceLabel();
   void browseImage(const Row& row);
+  void browseImageOnDisk(const Row& row);
+  void browseImageInGame(const Row& row);
   void applyEdit(const std::string& key, const std::string& value);
   Row* findRow(const std::string& key);
 };
