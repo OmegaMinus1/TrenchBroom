@@ -151,6 +151,11 @@ const MaterialManager& AssetManager::materialManager() const
   return *m_materialManager;
 }
 
+const fs::FileSystem& AssetManager::gameFileSystem() const
+{
+  return *m_gameFileSystem;
+}
+
 void AssetManager::loadEntityDefinitions(const AssetConfig& config)
 {
   m_entityDefinitionManager->clear();

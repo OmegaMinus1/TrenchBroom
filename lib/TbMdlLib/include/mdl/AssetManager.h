@@ -35,6 +35,11 @@ namespace tb
 {
 class Logger;
 
+namespace fs
+{
+class FileSystem;
+}
+
 namespace gl
 {
 class ResourceManager;
@@ -114,6 +119,12 @@ public:
 
   MaterialManager& materialManager();
   const MaterialManager& materialManager() const;
+
+  /**
+   * The file system the assets are loaded from: the game's search path, the enabled
+   * mods and their packages.
+   */
+  const fs::FileSystem& gameFileSystem() const;
 
 private:
   void loadEntityDefinitions(const AssetConfig& config);

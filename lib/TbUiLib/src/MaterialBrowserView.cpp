@@ -45,6 +45,7 @@
 #include "prefs/Preferences.h"
 #include "render/Transformation.h"
 #include "ui/MapDocument.h"
+#include "ui/PbrMaterialEditor.h"
 
 #include "kd/contracts.h"
 #include "kd/ranges/contains.h"
@@ -492,6 +493,17 @@ void MaterialBrowserView::doContextMenu(
       auto* clipboard = QApplication::clipboard();
       clipboard->setText(QString::fromStdString(material->name()));
     });
+
+    if (canEditPbrMaterials(m_document.map()))
+    {
+      menu.addSeparator();
+      menu.addAction(
+        tr("Edit PBR Material..."), this, [&, material = &cellData(*cell)]() {
+          auto* editor =
+            createPbrMaterialEditor(m_document.map(), material->name(), window());
+          editor->show();
+        });
+    }
 
     menu.exec(event->globalPos());
   }
