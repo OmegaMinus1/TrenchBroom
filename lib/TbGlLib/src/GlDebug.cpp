@@ -212,6 +212,11 @@ void GlDebug::depthMask(const GLboolean flag)
   glAssert(m_gl.depthMask(flag));
 }
 
+void GlDebug::polygonOffset(const GLfloat factor, const GLfloat units)
+{
+  glAssert(m_gl.polygonOffset(factor, units));
+}
+
 void GlDebug::depthRange(const GLclampd nearVal, const GLclampd farVal)
 {
   glAssert(m_gl.depthRange(nearVal, farVal));

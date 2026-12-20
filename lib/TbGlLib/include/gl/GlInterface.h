@@ -65,6 +65,7 @@ public:
 
   virtual void depthMask(GLboolean flag) = 0;
   virtual void depthRange(GLclampd nearVal, GLclampd farVal) = 0;
+  virtual void polygonOffset(GLfloat factor, GLfloat units) = 0;
   virtual void depthFunc(GLenum func) = 0;
 
   virtual void colorMask(

@@ -54,6 +54,7 @@ public:
   std::vector<GLfloat> capturedAlphas;
   std::vector<GLboolean> depthMaskCalls;
   std::vector<GLboolean> colorMaskCalls;
+  std::vector<GLfloat> polygonOffsetCalls;
   int drawCallCount = 0;
   std::vector<GLfloat> drawnThresholds;
 

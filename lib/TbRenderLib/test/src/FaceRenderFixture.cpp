@@ -91,6 +91,7 @@ FaceRenderGl::FaceRenderGl()
 
   onDepthMask = [&](const auto flag) { depthMaskCalls.push_back(flag); };
   onColorMask = [&](const auto red, auto, auto, auto) { colorMaskCalls.push_back(red); };
+  onPolygonOffset = [&](const auto factor, auto) { polygonOffsetCalls.push_back(factor); };
 
   onDrawElements = [&](auto, auto, auto, const void*) {
     ++drawCallCount;

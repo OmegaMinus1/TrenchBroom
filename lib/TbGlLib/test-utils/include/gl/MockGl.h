@@ -84,6 +84,7 @@ public:
 
   std::function<void(GLboolean)> onDepthMask;
   std::function<void(GLclampd, GLclampd)> onDepthRange;
+  std::function<void(GLfloat, GLfloat)> onPolygonOffset;
   std::function<void(GLenum)> onDepthFunc;
 
   std::function<void(GLboolean, GLboolean, GLboolean, GLboolean)> onColorMask;
@@ -226,6 +227,7 @@ public:
 
   void depthMask(GLboolean flag) override;
   void depthRange(GLclampd nearVal, GLclampd farVal) override;
+  void polygonOffset(GLfloat factor, GLfloat units) override;
   void depthFunc(GLenum func) override;
 
   void colorMask(

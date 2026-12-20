@@ -126,6 +126,9 @@ public:
   /** Opaque faces fill only the depth buffer and transparent faces are skipped, so what
    * is drawn after them hides behind walls; used over the path-traced picture. */
   bool facesDepthOnly() const;
+  // glPolygonOffset for depth-only faces
+  static constexpr float DepthOnlyOffsetFactor = 2.0f;
+  static constexpr float DepthOnlyOffsetUnits = 4.0f;
   void setFacesDepthOnly(bool facesDepthOnly);
 
   bool showEdges() const;

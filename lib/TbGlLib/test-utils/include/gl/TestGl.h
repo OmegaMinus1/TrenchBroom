@@ -63,6 +63,7 @@ public:
 
   void depthMask(GLboolean) override;
   void depthRange(GLclampd, GLclampd) override;
+  void polygonOffset(GLfloat, GLfloat) override;
   void depthFunc(GLenum) override;
 
   void colorMask(GLboolean, GLboolean, GLboolean, GLboolean) override;

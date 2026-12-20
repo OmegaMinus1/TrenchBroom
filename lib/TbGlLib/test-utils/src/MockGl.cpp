@@ -256,6 +256,15 @@ void MockGl::depthMask(const GLboolean flag)
   onDepthMask(flag);
 }
 
+void MockGl::polygonOffset(const GLfloat factor, const GLfloat units)
+{
+  if (!onPolygonOffset)
+  {
+    throw MockGlUnexpectedCall{"polygonOffset"};
+  }
+  onPolygonOffset(factor, units);
+}
+
 void MockGl::depthRange(const GLclampd nearVal, const GLclampd farVal)
 {
   if (!onDepthRange)

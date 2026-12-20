@@ -106,6 +106,7 @@ using GLsizeiptr = std::intptr_t;
 #endif
 #ifndef GL_DEPTH_TEST
 #define GL_DEPTH_TEST 0x0B71
+#define GL_POLYGON_OFFSET_FILL 0x8037
 #endif
 #ifndef GL_DOUBLE
 #define GL_DOUBLE 0x140A

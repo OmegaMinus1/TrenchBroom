@@ -179,6 +179,9 @@ TEST_CASE("BrushRenderer rendering")
     batch.render(renderContext);
 
     CHECK(fixture.gl.colorMaskCalls == std::vector<GLboolean>{GL_FALSE, GL_TRUE});
+    CHECK(
+      fixture.gl.polygonOffsetCalls
+      == std::vector<GLfloat>{RenderContext::DepthOnlyOffsetFactor});
     CHECK(fixture.gl.drawCallCount == 1);
   }
 

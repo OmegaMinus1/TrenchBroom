@@ -58,6 +58,7 @@ void TestGl::shadeModel(GLenum) {}
 
 void TestGl::depthMask(GLboolean) {}
 void TestGl::depthRange(GLclampd, GLclampd) {}
+void TestGl::polygonOffset(GLfloat, GLfloat) {}
 void TestGl::depthFunc(GLenum) {}
 
 void TestGl::colorMask(GLboolean, GLboolean, GLboolean, GLboolean) {}

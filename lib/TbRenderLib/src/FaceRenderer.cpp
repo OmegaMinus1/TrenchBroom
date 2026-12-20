@@ -215,7 +215,12 @@ void FaceRenderer::render(RenderContext& context)
     const auto depthOnly = context.facesDepthOnly();
     if (depthOnly)
     {
+      // pushed back by their slope too, so edges in creases seen at a grazing angle stay
+      // in front, as they do over drawn faces
       gl.colorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+      gl.enable(GL_POLYGON_OFFSET_FILL);
+      gl.polygonOffset(
+        RenderContext::DepthOnlyOffsetFactor, RenderContext::DepthOnlyOffsetUnits);
     }
 
     if (m_sortedDrawItems)
@@ -229,6 +234,7 @@ void FaceRenderer::render(RenderContext& context)
 
     if (depthOnly)
     {
+      gl.disable(GL_POLYGON_OFFSET_FILL);
       gl.colorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     }
     if (m_disableDepthWrite)

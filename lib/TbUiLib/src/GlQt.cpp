@@ -146,6 +146,11 @@ void GlQt::depthMask(const GLboolean flag)
   m_gl.glDepthMask(flag);
 }
 
+void GlQt::polygonOffset(const GLfloat factor, const GLfloat units)
+{
+  m_gl.glPolygonOffset(factor, units);
+}
+
 void GlQt::depthRange(const GLclampd nearVal, const GLclampd farVal)
 {
   m_gl.glDepthRange(nearVal, farVal);

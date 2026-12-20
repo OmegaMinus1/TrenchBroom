@@ -484,10 +484,14 @@ void PatchRenderer::renderMesh(
   if (depthOnly)
   {
     gl.colorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    gl.enable(GL_POLYGON_OFFSET_FILL);
+    gl.polygonOffset(
+        RenderContext::DepthOnlyOffsetFactor, RenderContext::DepthOnlyOffsetUnits);
   }
   meshRenderer.render(gl, shader.program(), func);
   if (depthOnly)
   {
+    gl.disable(GL_POLYGON_OFFSET_FILL);
     gl.colorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
   }
 }
