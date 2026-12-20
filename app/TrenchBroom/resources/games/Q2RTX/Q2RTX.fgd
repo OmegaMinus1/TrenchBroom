@@ -115,4 +115,5 @@
 	movewith(target_destination) : "Move with the entity of this targetname"
 	delay(float) : "Delay" : "1"
 	count(integer) : "Count"
+	spawnflags(integer) : "Spawn flags" : 0
 ]

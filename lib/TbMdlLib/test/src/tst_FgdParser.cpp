@@ -97,7 +97,7 @@ TEST_CASE("FgdParser: Q2RTX N&C RT Light definitions")
 
   const auto* tracker = find("target_lighttracker");
   REQUIRE(tracker != nullptr);
-  for (const auto* key : {"ltMode", "ltAttachOffset", "ltTracker", "movewith", "targetname"})
+  for (const auto* key : {"ltMode", "ltAttachOffset", "ltTracker", "movewith", "targetname", "delay", "count", "spawnflags"})
   {
     CAPTURE(key);
     CHECK(hasProperty(*tracker, key));
