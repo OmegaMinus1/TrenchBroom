@@ -34,11 +34,78 @@
 #include <filesystem>
 #include <string>
 
+#include <algorithm>
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
 namespace tb::mdl
 {
+
+TEST_CASE("FgdParser: Q2RTX N&C RT Light definitions")
+{
+  const auto path = getFixtureRoot() / "games/Q2RTX/Q2RTX.fgd";
+  auto file = fs::Disk::openFile(path) | kdl::value();
+  auto reader = file->reader().buffer();
+  auto parser = FgdParser{reader.stringView(), RgbaF{1.0f, 1.0f, 1.0f, 1.0f}, path};
+  auto status = TestParserStatus{};
+  const auto definitions = parser.parseDefinitions(status) | kdl::value();
+
+  const auto find = [&](const std::string& name) -> const EntityDefinition* {
+    const auto it = std::ranges::find_if(
+      definitions, [&](const auto& definition) { return definition.name == name; });
+    return it != definitions.end() ? &*it : nullptr;
+  };
+  const auto hasProperty = [](const EntityDefinition& definition, const std::string& key) {
+    return std::ranges::any_of(
+      definition.propertyDefinitions, [&](const auto& p) { return p.key == key; });
+  };
+
+  // the N&C light replaces Quake2.fgd's, keeping the game's keys
+  const auto* light = find("light");
+  REQUIRE(light != nullptr);
+  for (const auto* key :
+       {"_naclighttype",
+        "_naclightpow",
+        "_naclightmax",
+        "_nacdirection",
+        "_nacumbraangle",
+        "_nacpenumbraangle",
+        "_nacCustom",
+        "_nacCustomEnabled",
+        "_nacCustomLoopEnabled",
+        "_nacCustomToggleEnabled",
+        "_nacHz",
+        "nacname",
+        "movewith",
+        "_color",
+        "light",
+        "style",
+        "target",
+        "targetname",
+        "_cone",
+        "spawnflags"})
+  {
+    CAPTURE(key);
+    CHECK(hasProperty(*light, key));
+  }
+
+  // lights based on light pick the keys up too
+  const auto* mine = find("light_mine1");
+  REQUIRE(mine != nullptr);
+  CHECK(hasProperty(*mine, "_naclighttype"));
+
+  const auto* tracker = find("target_lighttracker");
+  REQUIRE(tracker != nullptr);
+  for (const auto* key : {"ltMode", "ltAttachOffset", "ltTracker", "movewith", "targetname"})
+  {
+    CAPTURE(key);
+    CHECK(hasProperty(*tracker, key));
+  }
+
+  CHECK(find("fog_volume") != nullptr);
+  CHECK(status.countStatus(LogLevel::Error) == 0u);
+}
 
 TEST_CASE("FgdParser")
 {

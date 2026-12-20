@@ -26,3 +26,93 @@
 		6 : "+Z face (top)"
 	]
 ]
+
+//
+// N&C RT Light: moving path-traced lights. The game's light keys stay; the _nac keys add
+// sphere, spot and directional lights for the path tracer, light styles and movement.
+// This `light` replaces the one from Quake2.fgd.
+//
+
+@BaseClass = NacLight
+[
+	_naclighttype(choices) : "N&C light type" : 0 =
+	[
+		0 : "Sphere light"
+		1 : "Spot light"
+		2 : "Directional light"
+	]
+	_naclightpow(float) : "N&C power: scales the colour; values above 1 allowed. Recommended 1" : "1"
+	_naclightmax(float) : "N&C max distance in world units. Recommended: sphere 1, spot as far as it should reach (e.g. 100), directional 1" : "1"
+	_nacdirection(string) : "N&C direction for spot and directional lights, a vector, not angles. Down = 0 0 1, Up = 0 0 -1, Forward = 1 0 0, Backward = -1 0 0, Left = 0 1 0, Right = 0 -1 0. A target_lighttracker in 'target' overrides it" : "0 0 1"
+	_nacumbraangle(float) : "N&C spot outer cone, half-angle in degrees, 0 to 90 (90 gives a 180 degree cone)" : "4"
+	_nacpenumbraangle(float) : "N&C spot inner cone, half-angle in degrees: about 10% less than the outer for soft edges" : "3"
+	_nacCustom(string) : "N&C custom light style: letters a (no power) to z (full power), e.g. 'mmamammmmammamamaaamammma'. Overrides the style key while enabled"
+	_nacCustomEnabled(choices) : "N&C custom style active" : 0 =
+	[
+		0 : "No: stay at full power (z)"
+		1 : "Yes: play the custom style"
+	]
+	_nacCustomLoopEnabled(choices) : "N&C style looping (custom and built-in styles)" : 1 =
+	[
+		0 : "Play once"
+		1 : "Loop endlessly"
+	]
+	_nacCustomToggleEnabled(choices) : "N&C style ping-pong (custom and built-in styles); can rewind a play-once ramp via trigger" : 0 =
+	[
+		0 : "Off"
+		1 : "Ping-pong"
+	]
+	_nacHz(integer) : "N&C style playback speed, frames per second: 0 plays nothing, 1 to 1000. 30 looks best" : 30
+	nacname(string) : "N&C name: use this instead of targetname on lights (targetname forces light style 32). Needed for moving lights and for target_light, trigger_light, target_lightLS, trigger_lightLS"
+	movewith(target_destination) : "N&C: move with the entity of this targetname, keeping the spawned offset between the two"
+]
+
+@PointClass base(Appearflags, NacLight) color(0 255 0) size(-8 -8 -8, 8 8 8) = light : "Light (with N&C RT Light keys)"
+[
+	spawnflags(Flags) =
+	[
+		1 : "Start Off" : 0
+	]
+	light(integer) : "Brightness. N&C uses it as the irradiance root: leave it at 10 unless you want more noise" : 10
+	_color(color1) : "Light colour, RGB. Floats recommended; path tracers take values above 1 (e.g. 8000 0 0)" : "1 1 1"
+	style(Choices) : "Style" : 0 =
+	[
+		0 : "Normal"
+		1 : "Flicker #1"
+		6 : "Flicker #2"
+		2 : "Slow Strong Pulse"
+		3 : "Candle #1"
+		7 : "Candle #2"
+		8 : "Candle #3"
+		4 : "Fast Strobe"
+		5 : "Gentle Pulse #1"
+		9 : "Slow Strobe"
+		10 : "Fluorescent Flicker"
+		11 : "Slow pulse, no black"
+	]
+	target(target_destination) : "N&C: a target_lighttracker for spot and directional lights to look at"
+	targetname(target_source) : "Name. N&C lights should use nacname instead: targetname removes their light styles from the BSP"
+	count(integer) : "Count"
+	_cone(integer) : "Size of light (spotlight)" : 10
+	_angfade(float) : "Light compiler: angle fade" : "1"
+	_fade(float) : "Light compiler: distance fade" : "1"
+	_falloff(float) : "Light compiler: falloff" : "0"
+	_focus(float) : "Light compiler: focus" : "1"
+	_spotangle(float) : "Light compiler: spotlight angle"
+	_spotpoint(string) : "Light compiler: spotlight aim point (x y z)"
+	_spotvector(string) : "Light compiler: spotlight direction vector (x y z)"
+]
+
+@PointClass base(Targetname) color(255 160 0) size(-8 -8 -8, 8 8 8) = target_lighttracker : "N&C RT Light tracker: spot and directional lights whose target names this look at it, and follow it when it moves"
+[
+	ltMode(choices) : "Tracking mode" : 0 =
+	[
+		0 : "Use the TrenchBroom placement as the offset (works with func_train and model_train)"
+		1 : "Use the tracker's location plus ltAttachOffset (works with model_train)"
+	]
+	ltAttachOffset(string) : "Tracking mode 1: x y z attachment offset" : "0.0 0.0 0.0"
+	ltTracker(string) : "Tracker label"
+	movewith(target_destination) : "Move with the entity of this targetname"
+	delay(float) : "Delay" : "1"
+	count(integer) : "Count"
+]
