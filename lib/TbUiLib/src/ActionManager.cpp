@@ -1805,14 +1805,40 @@ void ActionManager::createViewMenu()
   }));
 
   viewMenu.addSeparator();
-  viewMenu.addItem(addAction(Action{
-    "Menu/View/Path Traced 3D View",
+  auto& pathTracerMenu = viewMenu.addMenu("Path Tracer");
+  pathTracerMenu.addItem(addAction(Action{
+    "Menu/View/Path Tracer/Path Traced 3D View",
     "Path Traced 3D View",
     ActionContext::Any,
     KeySequence{},
     [](auto& context) { context.mapView().togglePathTracedView(); },
     [](const auto& context) { return context.hasDocument() && PathTracer::compiledIn(); },
     [](const auto&) { return pref(Preferences::PathTracedView); },
+  }));
+  pathTracerMenu.addSeparator();
+  for (const auto scale : {50, 75, 100})
+  {
+    pathTracerMenu.addItem(addAction(Action{
+      std::filesystem::path{"Menu/View/Path Tracer/Render scale " + std::to_string(scale)},
+      "Render at " + std::to_string(scale) + "%",
+      ActionContext::Any,
+      KeySequence{},
+      [scale](auto&) { setPref(Preferences::PathTracerRenderScale, scale); },
+      [](const auto& context) { return context.hasDocument() && PathTracer::compiledIn(); },
+      [scale](const auto&) { return pref(Preferences::PathTracerRenderScale) == scale; },
+    }));
+  }
+  pathTracerMenu.addSeparator();
+  pathTracerMenu.addItem(addAction(Action{
+    "Menu/View/Path Tracer/Save Still",
+    "Save Still...",
+    ActionContext::Any,
+    KeySequence{},
+    [](auto& context) { context.mapWindow().savePathTracedStill(); },
+    [](const auto& context) {
+      return context.hasDocument() && PathTracer::compiledIn()
+             && pref(Preferences::PathTracedView);
+    },
   }));
   viewMenu.addItem(addAction(Action{
     "Menu/View/Isolate",

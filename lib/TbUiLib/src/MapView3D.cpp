@@ -19,6 +19,7 @@
 
 #include "ui/MapView3D.h"
 
+#include "base/Logger.h"
 #include "base/PreferenceManager.h"
 #include "gl/PerspectiveCamera.h"
 #include "mdl/BezierPatch.h"
@@ -161,6 +162,8 @@ void MapView3D::connectObservers()
     this, &MapView3D::pathTraceAssetsDidChange);
   m_notifierConnection += m_document.pbrMaterialAttributeDidChangeNotifier.connect(
     this, &MapView3D::pbrMaterialAttributeDidChange);
+  m_notifierConnection += m_document.pathTracedStillRequestedNotifier.connect(
+    this, &MapView3D::pathTracedStillRequested);
 }
 
 void MapView3D::cameraDidChange(const gl::Camera& /* camera */)
@@ -178,6 +181,15 @@ void MapView3D::preferenceDidChange(const std::filesystem::path& path)
   {
     m_camera->setFov(pref(Preferences::CameraFov));
     update();
+  }
+  else if (path == Preferences::PathTracerRenderScale.path)
+  {
+    if (m_pathTracer)
+    {
+      m_pathTracer->setOption(
+        "render_scale", float(pref(Preferences::PathTracerRenderScale)));
+      update();
+    }
   }
   else if (
     path == Preferences::PathTracedView.path || path == Preferences::PathTracerLibrary.path)
@@ -201,6 +213,22 @@ void MapView3D::pathTraceNodesDidChange(const std::vector<mdl::Node*>&)
 void MapView3D::pathTraceAssetsDidChange()
 {
   resetPathTracer();
+}
+
+void MapView3D::pathTracedStillRequested(const std::filesystem::path& path)
+{
+  if (!m_pathTracer)
+  {
+    m_document.logger().log(
+      LogLevel::Warn, "Path tracer: switch on the path-traced 3D view to save a still");
+    return;
+  }
+  makeCurrent();
+  const auto saved = m_pathTracer->saveStill(path);
+  doneCurrent();
+  m_document.logger().log(
+    saved ? LogLevel::Info : LogLevel::Error,
+    (saved ? "Path tracer: saved " : "Path tracer: could not save ") + path.string());
 }
 
 void MapView3D::pbrMaterialAttributeDidChange(
@@ -262,6 +290,8 @@ bool MapView3D::renderPathTraced()
       m_pathTracerFailed = true;
       return false;
     }
+    m_pathTracer->setOption(
+      "render_scale", float(pref(Preferences::PathTracerRenderScale)));
     m_pathTraceSceneDirty = true;
     m_pathTraceStart = std::chrono::steady_clock::now();
   }

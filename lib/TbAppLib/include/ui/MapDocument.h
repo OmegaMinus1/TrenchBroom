@@ -127,6 +127,8 @@ public:
   // a PBR material editor changed an attribute: q2pt material name, .mat key, new value
   Notifier<const std::string&, const std::string&, const std::string&>
     pbrMaterialAttributeDidChangeNotifier;
+  // save the path-traced 3D view's picture as an image file
+  Notifier<const std::filesystem::path&> pathTracedStillRequestedNotifier;
 
   Notifier<mdl::VisualEffect> triggerVisualEffectNotifier;
 

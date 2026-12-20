@@ -295,6 +295,8 @@ inline auto ShowFog = Preference<bool>{"Map view/Show fog", false};
 // Draw the 3D view with Q2RTX's path tracer (libq2pt); see ui::PathTracer
 inline auto PathTracedView = Preference<bool>{"Map view/Path traced", false};
 // libq2pt.so to load; empty: the one next to the Q2RTX checkout TrenchBroom was built with
+// the path tracer's resolution, percent of the view's (q2pt option render_scale)
+inline auto PathTracerRenderScale = Preference<int>{"Path tracer/Render scale", 100};
 inline auto PathTracerLibrary =
   Preference<std::filesystem::path>{"Path tracer/Library", std::filesystem::path{}};
 inline auto ShowEdges = Preference<bool>{"Map view/Show edges", true};

@@ -33,6 +33,7 @@
 
 #include "kd/result.h"
 
+#include <QImage>
 #include <QLibrary>
 #include <QOpenGLFunctions>
 #include <QOpenGLContext>
@@ -768,6 +769,22 @@ bool PathTracer::render(QOpenGLContext& glContext, const int width, const int he
   return true;
 }
 
+bool PathTracer::saveStill(const std::filesystem::path& path)
+{
+  auto& d = *m_impl;
+  if (!d.hasWorld)
+  {
+    return false;
+  }
+  auto image = QImage{d.width, d.height, QImage::Format_RGBA8888};
+  if (
+    d.api.renderToMemory(d.context, image.bits(), size_t(image.sizeInBytes())) != Q2PT_OK)
+  {
+    return false;
+  }
+  return image.save(QString::fromStdString(path.string()));
+}
+
 uint32_t PathTracer::accumulatedFrames() const
 {
   return m_impl->api.accumulatedFrames(m_impl->context);
@@ -830,6 +847,10 @@ bool PathTracer::setOption(const std::string&, float)
   return false;
 }
 bool PathTracer::render(QOpenGLContext&, int, int)
+{
+  return false;
+}
+bool PathTracer::saveStill(const std::filesystem::path&)
 {
   return false;
 }

@@ -340,6 +340,7 @@ public:
   bool canFocusCamera() const;
 
   void moveCameraToPosition();
+  void savePathTracedStill();
 
   void isolateSelection();
   bool canIsolateSelection() const;

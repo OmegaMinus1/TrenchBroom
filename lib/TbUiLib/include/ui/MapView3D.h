@@ -79,6 +79,7 @@ private: // notification
   void pathTraceSceneDidChange();
   void pathTraceNodesDidChange(const std::vector<mdl::Node*>& nodes);
   void pathTraceAssetsDidChange();
+  void pathTracedStillRequested(const std::filesystem::path& path);
   void pbrMaterialAttributeDidChange(
     const std::string& material, const std::string& key, const std::string& value);
 

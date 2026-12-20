@@ -111,6 +111,9 @@ public:
   uint32_t accumulatedFrames() const;
   uint32_t maxAccumulatedFrames() const;
 
+  /** Renders one more frame and saves it as an image (format by the extension). */
+  bool saveStill(const std::filesystem::path& path);
+
   /** Whether the picture comes through a shared image (false: through memory). */
   bool usesSharedImage() const;
 };

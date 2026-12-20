@@ -1977,6 +1977,16 @@ bool MapWindow::canFocusCamera() const
   return map.selection().hasNodes();
 }
 
+void MapWindow::savePathTracedStill()
+{
+  const auto fileName = QFileDialog::getSaveFileName(
+    this, tr("Save path-traced still"), QString{}, "PNG images (*.png)");
+  if (!fileName.isEmpty())
+  {
+    m_document->pathTracedStillRequestedNotifier(pathFromQString(fileName));
+  }
+}
+
 void MapWindow::moveCameraToPosition()
 {
   auto ok = false;
