@@ -73,7 +73,7 @@ private:
   EntityWithDependenciesMap m_entities;
   bool m_valid = true;
 
-  using Vertex = gl::VertexTypes::P3NT2::Vertex;
+  using Vertex = gl::VertexTypes::P3NT3::Vertex;
   using MaterialToBrushIndicesMap =
     std::unordered_map<const gl::Material*, std::shared_ptr<BrushIndexArray>>;
 

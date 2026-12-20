@@ -35,10 +35,21 @@ namespace mdl
 class BrushNode;
 class BrushFace;
 
+/**
+ * Whether the face is drawn full-bright in the 3D view because it emits light in the
+ * game, i.e. it has a tag with the emissive attribute.
+ */
+bool isEmissive(const BrushFace& face);
+
 class BrushRendererBrushCache
 {
 public:
-  using VertexSpec = gl::VertexTypes::P3NT2;
+  /**
+   * The third UV component is 1 for the vertices of emissive faces and 0 otherwise (see
+   * isEmissive). The face shader reads it to skip shading. Decals share this vertex type
+   * with 0 there; patches pass only two UV components, so the shader reads 0 for them.
+   */
+  using VertexSpec = gl::VertexTypes::P3NT3;
   using Vertex = VertexSpec::Vertex;
 
   struct CachedFace

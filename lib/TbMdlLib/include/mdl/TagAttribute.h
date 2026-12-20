@@ -46,6 +46,12 @@ namespace TagAttributes
 
 inline const TagAttribute Transparency = TagAttribute{1, "transparent"};
 
+/**
+ * Faces with this attribute emit light in the game, e.g. Quake 2 faces with the light
+ * surface flag. The 3D view draws them full-bright so that they stand out.
+ */
+inline const TagAttribute Emissive = TagAttribute{2, "emissive"};
+
 }
 
 } // namespace tb::mdl

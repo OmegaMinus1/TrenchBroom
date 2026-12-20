@@ -22,6 +22,7 @@
 #include "mdl/BrushFace.h"
 #include "mdl/BrushGeometry.h"
 #include "mdl/BrushNode.h"
+#include "mdl/TagAttribute.h"
 
 #include "kd/contracts.h"
 
@@ -29,6 +30,11 @@
 
 namespace tb::mdl
 {
+
+bool isEmissive(const BrushFace& face)
+{
+  return face.hasAttribute(TagAttributes::Emissive);
+}
 
 BrushRendererBrushCache::CachedFace::CachedFace(
   const mdl::BrushFace* i_face, const size_t i_indexOfFirstVertexRelativeToBrush)
@@ -71,6 +77,7 @@ void BrushRendererBrushCache::validateVertexCache(const mdl::BrushNode& brushNod
   for (const auto& face : brush.faces())
   {
     const auto indexOfFirstVertexRelativeToBrush = m_cachedVertices.size();
+    const auto emissive = isEmissive(face) ? 1.0f : 0.0f;
 
     // The boundary is in CCW order, but the renderer expects CW order:
     auto& boundary = face.geometry()->boundary();
@@ -87,8 +94,11 @@ void BrushRendererBrushCache::validateVertexCache(const mdl::BrushNode& brushNod
       vertex->setPayload(static_cast<GLuint>(currentIndex));
 
       const auto& position = vertex->position();
+      const auto uv = face.uvCoords(position);
       m_cachedVertices.emplace_back(
-        vm::vec3f{position}, vm::vec3f{face.boundary().normal}, face.uvCoords(position));
+        vm::vec3f{position},
+        vm::vec3f{face.boundary().normal},
+        vm::vec3f{uv.x(), uv.y(), emissive});
 
       currentHalfEdge = currentHalfEdge->previous();
     }

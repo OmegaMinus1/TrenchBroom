@@ -66,7 +66,13 @@ void main()
     discard;
   }
 
-  gl_FragColor = vec4(vec3(Brightness / 2.0 * gl_FragColor), gl_FragColor.a);
+  // Brush faces that emit light in the game (see mdl::isEmissive) carry 1 in the third
+  // texture coordinate. They are drawn full-bright: brighter than other faces, in their
+  // own colours, and neither dimmed by face shading nor fogged, so that lights stand out.
+  bool emissive = gl_TexCoord[0].p > 0.5;
+  float brightness = emissive ? max(Brightness, 2.0) : Brightness;
+
+  gl_FragColor = vec4(vec3(brightness / 2.0 * gl_FragColor), gl_FragColor.a);
   gl_FragColor = vec4(clamp(2.0 * gl_FragColor.rgb, 0.0, 1.0), gl_FragColor.a);
 
   // Preserve the texture's real alpha (needed for translucent materials) rather than
@@ -89,7 +95,7 @@ void main()
     gl_FragColor = clamp(brightnessCorrection * gl_FragColor, 0.0, 1.0);
   }
 
-  if (ShadeFaces)
+  if (ShadeFaces && !emissive)
   {
     // angular dimming ( can be controlled with dimStrength )
     // TODO: make view option
@@ -100,7 +106,7 @@ void main()
     gl_FragColor.rgb *= angleDim;
   }
 
-  if (ShowFog)
+  if (ShowFog && !emissive)
   {
     float distance = length(viewVector);
 

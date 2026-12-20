@@ -209,6 +209,10 @@ using P3NT2 = VertexType<
   VertexAttributeTypes::P3,
   VertexAttributeTypes::N,
   VertexAttributeTypes::Uv02>;
+using P3NT3 = VertexType<
+  VertexAttributeTypes::P3,
+  VertexAttributeTypes::N,
+  VertexAttributeTypes::Uv03>;
 } // namespace VertexTypes
 
 } // namespace tb::gl

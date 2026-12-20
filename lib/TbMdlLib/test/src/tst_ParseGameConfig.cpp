@@ -29,6 +29,8 @@
 #include "mdl/Tag.h"
 #include "mdl/TagMatcher.h"
 
+#include "kd/string_utils.h"
+
 #include <filesystem>
 #include <string>
 #include <tuple>
@@ -1010,6 +1012,60 @@ TEST_CASE("GameConfigParser")
 )";
 
       CHECK(parseGameConfig(config).is_error());
+    }
+
+    SECTION("parseTagAttributes")
+    {
+      const auto config = R"(
+{
+    "version": 9,
+    "name": "Quake 2",
+    "icon": "Icon.png",
+    "fileformats": [ { "format": "Quake2" } ],
+    "filesystem": {
+        "searchpath": "baseq2",
+        "packageformat": { "extension": "pak", "format": "idpak" }
+    },
+    "materials": { "root": "textures", "extensions": ["wal"] },
+    "entities": { "definitions": [], "defaultcolor": "0.6 0.6 0.6 1.0" },
+    "tags": {
+        "brushface": [
+            {
+                "name": "Light",
+                "attribs": [ "emissive" ],
+                "match": "surfaceflag",
+                "flags": [ "light" ]
+            },
+            {
+                "name": "Glass",
+                "attribs": [ "transparent", "emissive" ],
+                "match": "material",
+                "pattern": "glass*"
+            }
+        ]
+    },
+    "faceattribs": {
+        "surfaceflags": [ { "name": "light" } ],
+        "contentflags": []
+    }
+}
+)";
+
+      const auto result = parseGameConfig(config);
+      REQUIRE(result.is_success());
+
+      const auto& gameConfig = result.value();
+      REQUIRE(gameConfig.smartTags.size() == 2);
+      CHECK(
+        gameConfig.smartTags[0].attributes()
+        == std::vector<mdl::TagAttribute>{mdl::TagAttributes::Emissive});
+      CHECK(
+        gameConfig.smartTags[1].attributes()
+        == std::vector<mdl::TagAttribute>{
+          mdl::TagAttributes::Transparency, mdl::TagAttributes::Emissive});
+
+      const auto badConfig = kdl::str_replace_every(config, "\"emissive\"", "\"glow\"");
+      CHECK(parseGameConfig(badConfig).is_error());
     }
   }
 

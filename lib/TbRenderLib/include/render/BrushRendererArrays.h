@@ -361,7 +361,7 @@ public:
 class BrushVertexArray
 {
 private:
-  using Vertex = gl::VertexTypes::P3NT2::Vertex;
+  using Vertex = gl::VertexTypes::P3NT3::Vertex;
 
   VertexHolder<Vertex> m_vertexHolder;
   AllocationTracker m_allocationTracker;

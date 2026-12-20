@@ -125,13 +125,17 @@ std::vector<TagAttribute> parseTagAttributes(const el::Value& value)
 {
   return value.arrayValue() | std::views::transform([&](const auto& entry) {
            const auto& name = entry.stringValue();
-           if (name != TagAttributes::Transparency.name)
+           if (name == TagAttributes::Transparency.name)
            {
-             throw ParserException{
-               *value.location(), fmt::format("Unexpected tag attribute '{}'", name)};
+             return TagAttributes::Transparency;
+           }
+           if (name == TagAttributes::Emissive.name)
+           {
+             return TagAttributes::Emissive;
            }
 
-           return TagAttributes::Transparency;
+           throw ParserException{
+             *value.location(), fmt::format("Unexpected tag attribute '{}'", name)};
          })
          | kdl::ranges::to<std::vector>();
 }
