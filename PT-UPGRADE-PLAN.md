@@ -162,7 +162,7 @@ We don't touch its light sampling or fog shaders.
 
 ## Status (2026-12-20)
 
-Both forks are on a local branch `pt-upgrade`. Nothing is committed or pushed yet.
+Both forks work on the branch `pt-upgrade`, pushed to the OmegaMinus1 forks.
 
 **Phase 0: done.**
 - Both repos build.
@@ -199,13 +199,23 @@ Still to do in Phase 1:
 - glowing (emissive) surfaces shown bright in TrenchBroom's GL view;
 - the user's own light and fog entity keys.
 
-**Phase 3: started.**
-- Q2RTX's path tracer now builds as its own static library, `q2pt`, which the client links.
-  The machine code of all 29 objects and the client's 15,203 symbols are unchanged.
-- The proposed library API is in /home/om1/Q2RTX/inc/q2pt/q2pt.h. It compiles as C11 and C++20.
-  It has built-in lights and fog plus raw `q2pt_set_light_data` / `q2pt_set_fog_data` slots for
-  the user's own light and fog data.
-- /home/om1/Q2RTX/doc/q2pt-dependencies.md lists the 176 engine symbols the library still
-  needs, grouped, with how each group is cut.
-- Next: carry out those cuts group by group, starting with output, memory and strings
-  (no behaviour change), then the BSP-free world path.
+**Phase 3: mostly done.**
+- Q2RTX's path tracer builds as its own static library, `q2pt`, which the game links. The game
+  binary is byte-identical with and without the library work.
+- A second build, `q2pt_lib`, runs with no window and no Quake II client: host callbacks for
+  output and files, engine errors returned as error codes.
+- Working through the API (/home/om1/Q2RTX/inc/q2pt/q2pt.h), all tested on the RTX 5060 with
+  q2pt_worldtest:
+  - `q2pt_create` / `q2pt_destroy` / `q2pt_resize`, with the .mat files to load;
+  - `q2pt_set_world` from triangle meshes, with no BSP file (one cluster that sees itself);
+  - `q2pt_set_materials` (Quake II texture names) and `q2pt_set_material_attribute` (live);
+  - `q2pt_set_camera`, `q2pt_reset_accumulation`, `q2pt_render_to_memory` (accumulates while
+    the camera stands still);
+  - `q2pt_set_lights` (32 moving sphere and spot lights) and `q2pt_set_fog` (8 fog boxes).
+- Found: at 640x360 the god rays pass draws bright blocks in a closed room (engine code; see
+  /home/om1/Q2RTX/doc/q2pt-dependencies.md).
+- Left: the user's light and fog data slots, `q2pt_set_instances`, `q2pt_render` into a
+  shared image.
+
+**Phase 4b: started.** TrenchBroom reads and writes Q2RTX .mat files (`PbrMaterialFile`),
+keeping comments and order; baseq2.mat (2,388 materials) round-trips byte for byte.
