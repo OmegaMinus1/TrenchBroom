@@ -147,7 +147,11 @@ Both forks are on a local branch `pt-upgrade`. Nothing is committed or pushed ye
 - Q2RTX has its media packs and the shareware data.
 - ericw-tools 2.0.0-alpha11 is in /home/om1/tools/ericw-tools.
 - The test map /home/om1/tools/q2maps/tbtest.map compiles, and the dedicated server loads it.
-- Two GPU checks haven't run, waiting on the user: loading the map in Q2RTX, and GL/Vulkan image sharing.
+- GPU checks passed on 2026-12-20 (RTX 5060, driver 620.73.04):
+  - Q2RTX renders tbtest path traced, and its fog_volume shows in game.
+  - A Vulkan image cleared to a known colour reads back exactly in an OpenGL 2.1
+    compatibility context through GL_EXT_memory_object_fd, with matching device UUIDs.
+    Phase 4 can show the path-traced picture inside the GL view.
 
 **Phase 1: mostly done.** In TrenchBroom:
 - A game config can list several package formats (`"packageformat": [ ... ]`).
