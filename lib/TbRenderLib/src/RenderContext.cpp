@@ -110,6 +110,16 @@ void RenderContext::setShowFaces(const bool showFaces)
   m_showFaces = showFaces;
 }
 
+bool RenderContext::facesDepthOnly() const
+{
+  return m_facesDepthOnly;
+}
+
+void RenderContext::setFacesDepthOnly(const bool facesDepthOnly)
+{
+  m_facesDepthOnly = facesDepthOnly;
+}
+
 bool RenderContext::showEdges() const
 {
   return m_renderMode == RenderMode::Render2D || m_showEdges;

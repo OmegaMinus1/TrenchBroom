@@ -744,8 +744,9 @@ void MapView3D::renderMap(
 {
   if (pathTracing() && renderPathTraced())
   {
-    // the path tracer drew the map; draw only edges, entities and the tools over it
-    renderContext.setShowFaces(false);
+    // the path tracer drew the map; the faces only fill the depth buffer so the edges,
+    // entities and tools drawn over it hide behind walls as in the normal view
+    renderContext.setFacesDepthOnly(true);
   }
   renderer.render(renderContext, renderBatch);
 

@@ -343,7 +343,7 @@ void PatchRenderer::renderTransparent(
     validate();
   }
 
-  if (renderContext.showFaces())
+  if (renderContext.showFaces() && !renderContext.facesDepthOnly())
   {
     renderBatch.add(&m_transparentPass);
   }
@@ -480,7 +480,16 @@ void PatchRenderer::renderMesh(
     context.magFilterMode(),
     m_alpha};
 
+  const auto depthOnly = context.facesDepthOnly();
+  if (depthOnly)
+  {
+    gl.colorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+  }
   meshRenderer.render(gl, shader.program(), func);
+  if (depthOnly)
+  {
+    gl.colorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+  }
 }
 
 } // namespace tb::render

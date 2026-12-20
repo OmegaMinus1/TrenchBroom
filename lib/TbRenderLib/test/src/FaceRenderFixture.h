@@ -53,6 +53,7 @@ private:
 public:
   std::vector<GLfloat> capturedAlphas;
   std::vector<GLboolean> depthMaskCalls;
+  std::vector<GLboolean> colorMaskCalls;
   int drawCallCount = 0;
   std::vector<GLfloat> drawnThresholds;
 

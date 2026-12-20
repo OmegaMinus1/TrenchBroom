@@ -90,6 +90,7 @@ FaceRenderGl::FaceRenderGl()
   onClientActiveTexture = [](auto) {};
 
   onDepthMask = [&](const auto flag) { depthMaskCalls.push_back(flag); };
+  onColorMask = [&](const auto red, auto, auto, auto) { colorMaskCalls.push_back(red); };
 
   onDrawElements = [&](auto, auto, auto, const void*) {
     ++drawCallCount;

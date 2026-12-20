@@ -69,6 +69,7 @@ private:
   // settings for any map rendering view
   bool m_showMaterials = true;
   bool m_showFaces = true;
+  bool m_facesDepthOnly = false;
   bool m_showEdges = true;
   bool m_shadeFaces = true;
 
@@ -121,6 +122,11 @@ public:
 
   bool showFaces() const;
   void setShowFaces(bool showFaces);
+
+  /** Opaque faces fill only the depth buffer and transparent faces are skipped, so what
+   * is drawn after them hides behind walls; used over the path-traced picture. */
+  bool facesDepthOnly() const;
+  void setFacesDepthOnly(bool facesDepthOnly);
 
   bool showEdges() const;
   void setShowEdges(bool showEdges);

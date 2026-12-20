@@ -212,6 +212,11 @@ void FaceRenderer::render(RenderContext& context)
     {
       gl.depthMask(GL_FALSE);
     }
+    const auto depthOnly = context.facesDepthOnly();
+    if (depthOnly)
+    {
+      gl.colorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    }
 
     if (m_sortedDrawItems)
     {
@@ -222,6 +227,10 @@ void FaceRenderer::render(RenderContext& context)
       renderOpaqueItems(context, renderFunc, setMaterialUniforms);
     }
 
+    if (depthOnly)
+    {
+      gl.colorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    }
     if (m_disableDepthWrite)
     {
       gl.depthMask(GL_TRUE);

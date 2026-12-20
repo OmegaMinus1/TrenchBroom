@@ -166,6 +166,35 @@ TEST_CASE("BrushRenderer rendering")
 
     CHECK(fixture.gl.drawCallCount == 2);
   }
+
+  SECTION("with faces depth only, opaque faces draw with colour writes off")
+  {
+    renderContext.setFacesDepthOnly(true);
+    auto renderer = BrushRenderer{};
+    auto brushNode = makeCubeBrushNode(opaqueMaterial);
+    renderer.addBrush(brushNode);
+
+    auto batch = RenderBatch{fixture.vboManager};
+    renderer.render(renderContext, batch);
+    batch.render(renderContext);
+
+    CHECK(fixture.gl.colorMaskCalls == std::vector<GLboolean>{GL_FALSE, GL_TRUE});
+    CHECK(fixture.gl.drawCallCount == 1);
+  }
+
+  SECTION("with faces depth only, transparent faces are not drawn")
+  {
+    renderContext.setFacesDepthOnly(true);
+    auto renderer = BrushRenderer{};
+    auto brushNode = makeCubeBrushNode(blendMaterial);
+    renderer.addBrush(brushNode);
+
+    auto batch = RenderBatch{fixture.vboManager};
+    renderer.render(renderContext, batch);
+    batch.render(renderContext);
+
+    CHECK(fixture.gl.drawCallCount == 0);
+  }
 }
 
 TEST_CASE("BrushRenderer")
