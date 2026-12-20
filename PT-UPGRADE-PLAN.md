@@ -158,7 +158,11 @@ True moving PT lights and fog. This plan gives it:
 - the `pt_set_lights` / `pt_set_fog` slot in the renderer library, with the old fixed arrays
   moved behind it (Phase 3).
 
-We don't touch its light sampling or fog shaders.
+Update 2026-12-20: the user gave their design, "N&C RT Light"
+(/home/om1/Downloads/N&C RT Light.pdf), and asked us to write the shader branches. Their lights
+use the game's 32 dynamic-light slots; the shader picks the form by type in
+`sample_dynamic_lights`. Spheres and spots use Q2RTX's irradiance (no N.L); only directional
+lights use |N.L|. The fog is Q2RTX's `fog_volume`.
 
 ## Status (2026-12-20)
 
@@ -195,9 +199,11 @@ In Q2RTX:
 - The game removes `fog_volume` quietly.
 - Tested by running the loader on the compiled test map.
 
-Still to do in Phase 1:
-- glowing (emissive) surfaces shown bright in TrenchBroom's GL view;
-- the user's own light and fog entity keys.
+Done since:
+- faces with the light surface flag draw full-bright in the GL view (an `emissive` tag
+  attribute in the game config).
+- N&C RT Light keys are read from `light` entities for the path-traced view (Phase 4).
+  The keys' entity definitions are the user's own and are not in Q2RTX.fgd yet.
 
 **Phase 3: mostly done.**
 - Q2RTX's path tracer builds as its own static library, `q2pt`, which the game links. The game
@@ -214,8 +220,40 @@ Still to do in Phase 1:
   - `q2pt_set_lights` (32 moving sphere and spot lights) and `q2pt_set_fog` (8 fog boxes).
 - Found: at 640x360 the god rays pass draws bright blocks in a closed room (engine code; see
   /home/om1/Q2RTX/doc/q2pt-dependencies.md).
-- Left: the user's light and fog data slots, `q2pt_set_instances`, `q2pt_render` into a
-  shared image.
+- Done since, built and checked without the GPU:
+  - host light and fog data slots (descriptor set 4, library only);
+  - `q2pt_set_instances` (moving models);
+  - `q2pt_render` into the host's own image, and a shared image for OpenGL;
+  - `q2pt_set_option` (render scale, FSR, sky, sun, god rays, accumulation limit);
+  - `libq2pt.so`, which exports only the 21 API calls;
+  - N&C RT Light: `DLIGHT_DIRECTIONAL` and the windowed spot
+    (`DLIGHT_SPOT_EMISSION_PROFILE_WINDOWED`), as `Q2PT_LIGHT_DIRECTIONAL` and
+    `Q2PT_LIGHT_WINDOWED_SPOT`. This touches the game's shaders and light packing: the
+    game's own sphere and spot lights keep the same maths, so a game render comparison
+    is the check, not the binary.
+- The helper functions the user's design names but doesn't define (spot attenuation,
+  falloff, windowing) are written as a smooth cone, inverse square and a 4th-power window;
+  they sit together at the top of the N&C block in shader/light_lists.h.
 
-**Phase 4b: started.** TrenchBroom reads and writes Q2RTX .mat files (`PbrMaterialFile`),
-keeping comments and order; baseq2.mat (2,388 materials) round-trips byte for byte.
+**Phase 2: replaced.** `q2pt_viewer` and the q2pt link (inc/q2pt/q2pt_link.h) give a
+separate path-traced window fed over localhost, without changing the game. The path-traced
+view inside TrenchBroom (Phase 4) does the same job in-process, so TrenchBroom does not
+send on the link.
+
+**Phase 4: done, not yet seen on the GPU.** Configure with
+`-DQ2PT_ROOT=/home/om1/Q2RTX`; View > Path Tracer > Path Traced 3D View.
+- `PathTraceScene` turns the map into triangles, materials, fog boxes and N&C lights
+  (light styles a–z, custom strings, Hz, loop and ping-pong, target_lighttracker aim).
+- `PathTracer` loads libq2pt.so at run time and draws through a shared image, or through
+  memory where the driver can't share.
+- Edges, entities, selection and tools are drawn over the picture.
+
+**Phase 4b: done, not yet tried in the app.** "Edit PBR Material..." in the material
+browser opens the editor; its changes show live in the path-traced view and save to
+`<mod>/materials/<mod>.mat`.
+
+**Phase 5: partly done.** Render scale and Save Still are in View > Path Tracer. Worldspawn
+sky/sun keys are left: they need key names.
+
+TrenchBroom reads and writes Q2RTX .mat files (`PbrMaterialFile`), keeping comments and
+order; baseq2.mat (2,388 materials) round-trips byte for byte.
