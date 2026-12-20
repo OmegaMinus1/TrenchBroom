@@ -30,7 +30,7 @@
 //
 // N&C RT Light: moving path-traced lights. The game's light keys stay; the _nac keys add
 // sphere, spot and directional lights for the path tracer, light styles and movement.
-// This `light` replaces the one from Quake2.fgd.
+// Q2RTX's copy of Quake2.fgd leaves `light` out for this one.
 //
 
 @BaseClass = NacLight

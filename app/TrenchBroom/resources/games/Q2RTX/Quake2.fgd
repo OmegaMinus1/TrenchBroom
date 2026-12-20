@@ -427,30 +427,7 @@
 @PointClass base(Keys) model({ "path": ":models/items/keys/pyramid/tris.md2" }) = key_pyramid : "Key for entrance to jail3" []
 @PointClass base(Keys) model({ "path": ":models/items/keys/red_key/tris.md2" }) = key_red_key : "normal door key - red" []
 
-@PointClass base(Appearflags, Target, Targetname) color(0 255 0) size(-8 -8 -8, 8 8 8) = light : "Light"
-[
-	spawnflags(Flags) =
-	[
-		1 : "Start Off" : 0
-	]
-	light(integer) : "Brightness" : 300
-	style(Choices) : "Style" : 0 =
-	[
-		0 : "Normal"
-		1 : "Flicker #1"
-		6 : "Flicker #2"
-		2 : "Slow Strong Pulse"
-		3 : "Candle #1"
-		7 : "Candle #2"
-		8 : "Candle #3"
-		4 : "Fast Strobe"
-		5 : "Gentle Pulse #1"
-		9 : "Slow Strobe"
-		10 : "Fluorescent Flicker"
-		11 : "Slow pulse, no black"
-	]
-	_cone(integer) : "Size of light (spotlight)" : 10
-]
+// `light` is defined in Q2RTX.fgd, with the N&C RT Light keys
 
 @PointClass base(light) color(0 255 0) size(-2 -2 -12, 2 2 12) model({ "path": ":models/objects/minelite/light1/tris.md2", "skin": 0 }) = light_mine1 : "Clean fluorescent light fixture"	[spawnflags(Flags) =	[	1 : "" : 0	]]
 @PointClass base(light) color(0 255 0) size(-2 -2 -12, 2 2 12) model({ "path": ":models/objects/minelite/light2/tris.md2", "skin": 0 }) = light_mine2 : "Dusty fluorescent light fixture"	[spawnflags(Flags) = [	1 : "" : 0]]

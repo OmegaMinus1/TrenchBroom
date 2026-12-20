@@ -61,7 +61,7 @@ TEST_CASE("FgdParser: Q2RTX N&C RT Light definitions")
       definition.propertyDefinitions, [&](const auto& p) { return p.key == key; });
   };
 
-  // the N&C light replaces Quake2.fgd's, keeping the game's keys
+  // the N&C light keeps the game's keys
   const auto* light = find("light");
   REQUIRE(light != nullptr);
   for (const auto* key :
@@ -105,6 +105,12 @@ TEST_CASE("FgdParser: Q2RTX N&C RT Light definitions")
 
   CHECK(find("fog_volume") != nullptr);
   CHECK(status.countStatus(LogLevel::Error) == 0u);
+
+  // one `light`, so no duplicate-class notice
+  CHECK(std::ranges::count_if(definitions, [](const auto& d) { return d.name == "light"; }) == 1);
+  CHECK(std::ranges::none_of(status.messages(LogLevel::Warn), [](const auto& message) {
+    return message.find("'light'") != std::string::npos;
+  }));
 }
 
 TEST_CASE("FgdParser")
