@@ -731,7 +731,7 @@ bool PathTracer::render(QOpenGLContext& glContext, const int width, const int he
       d.triedShared = true;
       d.shared = d.setUpShared(glContext, *f);
       d.logger->log(
-        LogLevel::Debug,
+        LogLevel::Info,
         d.shared ? "Path tracer: sharing images with OpenGL"
                  : "Path tracer: no image sharing with OpenGL; copying through memory");
     }

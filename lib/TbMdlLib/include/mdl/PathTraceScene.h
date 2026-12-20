@@ -34,7 +34,7 @@ class Node;
  * plus the fog volumes. Built from TrenchBroom's nodes with no GL and no q2pt dependency.
  *
  * - Every visible brush face becomes a triangle fan, counter-clockwise seen from the front,
- *   with UVs in texture repeats as TrenchBroom's own renderer uses them.
+ *   with UVs in texture repeats (q2pt and Q2RTX's light polygons need repeats, not texels).
  * - Faces nothing draws in the game are left out: SURF_NODRAW, clip, origin and hint
  *   brushes, trigger_* entities.
  * - fog_volume brush entities become fog boxes (the bounds of their brushes) instead of
@@ -113,6 +113,10 @@ struct PathTraceScene
   std::vector<uint32_t> indices;          // 3 per triangle
   std::vector<uint32_t> materialIndices;  // 1 per triangle
   std::vector<FogVolume> fogVolumes;
+
+  /** Faces whose texture size was not known yet (textures load in the background): their
+   * UVs assume 64x64. Build again once the textures are in. */
+  size_t facesWithoutTextureSize = 0;
 
   size_t triangleCount() const { return materialIndices.size(); }
 };

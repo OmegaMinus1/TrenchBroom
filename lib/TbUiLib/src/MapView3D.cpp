@@ -164,6 +164,8 @@ void MapView3D::connectObservers()
     this, &MapView3D::pbrMaterialAttributeDidChange);
   m_notifierConnection += m_document.pathTracedStillRequestedNotifier.connect(
     this, &MapView3D::pathTracedStillRequested);
+  m_notifierConnection += m_document.resourcesWereProcessedNotifier.connect(
+    this, &MapView3D::pathTraceResourcesWereProcessed);
 }
 
 void MapView3D::cameraDidChange(const gl::Camera& /* camera */)
@@ -213,6 +215,16 @@ void MapView3D::pathTraceNodesDidChange(const std::vector<mdl::Node*>&)
 void MapView3D::pathTraceAssetsDidChange()
 {
   resetPathTracer();
+}
+
+void MapView3D::pathTraceResourcesWereProcessed(const std::vector<gl::ResourceId>&)
+{
+  // textures came in: their sizes give the UVs
+  if (m_pathTraceSceneIncomplete)
+  {
+    m_pathTraceSceneDirty = true;
+    update();
+  }
 }
 
 void MapView3D::pathTracedStillRequested(const std::filesystem::path& path)
@@ -298,7 +310,9 @@ bool MapView3D::renderPathTraced()
 
   if (m_pathTraceSceneDirty)
   {
-    m_pathTracer->setScene(mdl::buildPathTraceScene(m_document.map().worldNode()));
+    const auto scene = mdl::buildPathTraceScene(m_document.map().worldNode());
+    m_pathTraceSceneIncomplete = scene.facesWithoutTextureSize > 0;
+    m_pathTracer->setScene(scene);
     m_pathTraceSceneDirty = false;
     // the scene may bring materials in that were edited before they were in use
     for (const auto& [materialKey, value] : m_pathTraceMaterialEdits)

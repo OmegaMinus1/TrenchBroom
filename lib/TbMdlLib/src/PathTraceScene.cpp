@@ -321,9 +321,20 @@ private:
     const auto normal = face.normal();
     const auto material = materialIndex(face);
     const auto base = static_cast<uint32_t>(scene.vertices.size());
+
+    // with no texture loaded yet, uvCoords are in texels (a 1x1 texture): assume Quake 2's
+    // usual 64x64 rather than send hundreds of repeats
+    constexpr auto assumedTextureSize = 64.0f;
+    const auto sizeKnown = face.textureSize() != vm::vec2f{1, 1};
+    if (!sizeKnown)
+    {
+      ++scene.facesWithoutTextureSize;
+    }
     for (const auto& p : positions)
     {
-      scene.vertices.push_back({vm::vec3f{p}, vm::vec3f{normal}, face.uvCoords(p)});
+      const auto uv = face.uvCoords(p);
+      scene.vertices.push_back(
+        {vm::vec3f{p}, vm::vec3f{normal}, sizeKnown ? uv : uv / assumedTextureSize});
     }
 
     // the boundary's order may be either way round: make the triangles counter-clockwise

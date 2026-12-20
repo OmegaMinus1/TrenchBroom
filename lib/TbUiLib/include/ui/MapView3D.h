@@ -37,6 +37,7 @@ namespace tb
 namespace gl
 {
 class PerspectiveCamera;
+class ResourceId;
 }
 
 namespace ui
@@ -56,6 +57,7 @@ private:
   std::unique_ptr<PathTracer> m_pathTracer;
   bool m_pathTracerFailed = false;
   bool m_pathTraceSceneDirty = true;
+  bool m_pathTraceSceneIncomplete = false;  // built before all texture sizes were known
   std::chrono::steady_clock::time_point m_pathTraceStart;
   // material editor changes this session, replayed when the path tracer starts again
   std::map<std::pair<std::string, std::string>, std::string> m_pathTraceMaterialEdits;
@@ -79,6 +81,7 @@ private: // notification
   void pathTraceSceneDidChange();
   void pathTraceNodesDidChange(const std::vector<mdl::Node*>& nodes);
   void pathTraceAssetsDidChange();
+  void pathTraceResourcesWereProcessed(const std::vector<gl::ResourceId>& resources);
   void pathTracedStillRequested(const std::filesystem::path& path);
   void pbrMaterialAttributeDidChange(
     const std::string& material, const std::string& key, const std::string& value);

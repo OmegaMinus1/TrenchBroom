@@ -34,6 +34,7 @@
 #include "vm/vec.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -79,6 +80,19 @@ TEST_CASE("PathTraceScene")
       CHECK(vm::dot(n, a.normal) > 0.0f);
       // outward: the normal points away from the cuboid's centre
       CHECK(vm::dot(a.normal, a.position - vm::vec3f{32, 16, 8}) > 0.0f);
+    }
+  }
+
+  SECTION("UVs with no texture loaded assume 64x64")
+  {
+    // no material: TrenchBroom's texture size is 1x1 and its UVs are texels
+    layer.addChild(brushNode({{0, 0, 0}, {128, 128, 128}}, "e1u1/metal1_1"));
+    const auto scene = buildPathTraceScene(world);
+    CHECK(scene.facesWithoutTextureSize == 6);
+    for (const auto& v : scene.vertices)
+    {
+      CHECK(std::abs(v.uv[0]) <= 2.0f);
+      CHECK(std::abs(v.uv[1]) <= 2.0f);
     }
   }
 
