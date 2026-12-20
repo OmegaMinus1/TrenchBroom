@@ -77,8 +77,13 @@ using TextureState =
 class Texture
 {
 private:
+  // the size of the image data in the buffers
   size_t m_width;
   size_t m_height;
+  // the size used for texture coordinates, usually the image size; a replacement image
+  // can have a different resolution than the texture it stands in for
+  size_t m_logicalWidth;
+  size_t m_logicalHeight;
   Color m_averageColor;
 
   GLenum m_format;
@@ -92,6 +97,8 @@ private:
     Texture,
     m_width,
     m_height,
+    m_logicalWidth,
+    m_logicalHeight,
     m_averageColor,
     m_format,
     m_alphaDomain,
@@ -125,9 +132,20 @@ public:
 
   ~Texture() = default;
 
+  // the logical size, used for texture coordinates
   size_t width() const;
   size_t height() const;
   vm::vec2f sizef() const;
+
+  // the size of the image data
+  size_t imageWidth() const;
+  size_t imageHeight() const;
+
+  /**
+   * Sets the size used for texture coordinates without changing the image data, e.g. when
+   * a high resolution image replaces a low resolution texture.
+   */
+  void setLogicalSize(size_t width, size_t height);
   const Color& averageColor() const;
 
   GLenum format() const;
@@ -136,6 +154,7 @@ public:
   void setAlphaDomain(img::ImageAlphaDomain alphaDomain);
 
   const EmbeddedDefaults& embeddedDefaults() const;
+  void setEmbeddedDefaults(EmbeddedDefaults embeddedDefaults);
 
   bool isReady() const;
 

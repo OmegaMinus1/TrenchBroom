@@ -94,6 +94,29 @@ TEST_CASE("Texture")
     CHECK(texture.buffersIfLoaded().empty());
   }
 
+  SECTION("setLogicalSize changes the size used for texture coordinates only")
+  {
+    auto texture =
+      Texture{4, 4, RgbaF{}, GL_RGBA, NoEmbeddedDefaults{}, std::move(buffers)};
+
+    CHECK(texture.imageWidth() == 4u);
+    CHECK(texture.imageHeight() == 4u);
+
+    texture.setLogicalSize(2, 1);
+
+    CHECK(texture.width() == 2u);
+    CHECK(texture.height() == 1u);
+    CHECK(texture.sizef() == vm::vec2f{2.0f, 1.0f});
+    CHECK(texture.imageWidth() == 4u);
+    CHECK(texture.imageHeight() == 4u);
+    CHECK(texture.buffersIfLoaded().size() == 1u);
+
+    auto gl = MockGl{};
+    installTextureUploadSupport(gl);
+    texture.upload(gl);
+    CHECK(texture.isReady());
+  }
+
   SECTION("isReady, activate, deactivate, upload and drop")
   {
     auto gl = MockGl{};

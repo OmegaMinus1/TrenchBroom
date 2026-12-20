@@ -182,6 +182,8 @@ Texture::Texture(
   std::vector<TextureBuffer> buffers)
   : m_width{width}
   , m_height{height}
+  , m_logicalWidth{width}
+  , m_logicalHeight{height}
   , m_averageColor{averageColor}
   , m_format{format}
   , m_embeddedDefaults{std::move(embeddedDefaults)}
@@ -216,17 +218,36 @@ Texture::Texture(size_t width, size_t height)
 
 size_t Texture::width() const
 {
-  return m_width;
+  return m_logicalWidth;
 }
 
 size_t Texture::height() const
 {
-  return m_height;
+  return m_logicalHeight;
 }
 
 vm::vec2f Texture::sizef() const
 {
-  return vm::vec2f(float(m_width), float(m_height));
+  return vm::vec2f(float(m_logicalWidth), float(m_logicalHeight));
+}
+
+size_t Texture::imageWidth() const
+{
+  return m_width;
+}
+
+size_t Texture::imageHeight() const
+{
+  return m_height;
+}
+
+void Texture::setLogicalSize(const size_t width, const size_t height)
+{
+  contract_pre(width > 0);
+  contract_pre(height > 0);
+
+  m_logicalWidth = width;
+  m_logicalHeight = height;
 }
 
 const Color& Texture::averageColor() const
@@ -252,6 +273,11 @@ void Texture::setAlphaDomain(const img::ImageAlphaDomain alphaDomain)
 const EmbeddedDefaults& Texture::embeddedDefaults() const
 {
   return m_embeddedDefaults;
+}
+
+void Texture::setEmbeddedDefaults(EmbeddedDefaults embeddedDefaults)
+{
+  m_embeddedDefaults = std::move(embeddedDefaults);
 }
 
 bool Texture::isReady() const
