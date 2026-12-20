@@ -73,13 +73,18 @@ public:
    * Loads the library and creates the renderer, or returns nullptr and logs why. Files
    * (shaders, textures, materials) are read through the game's file system, which must
    * outlive the path tracer.
+   *
+   * With mapPath, the map's own materials are loaded after materials/*.mat and win over
+   * them, as in the game: <map>.mat beside the map file, otherwise maps/<map>.mat in the
+   * game's file system.
    */
   static std::unique_ptr<PathTracer> create(
     const std::filesystem::path& libraryPath,
     const fs::FileSystem& gameFileSystem,
     Logger& logger,
     int width,
-    int height);
+    int height,
+    const std::filesystem::path& mapPath = {});
 
   /** Whether this build of TrenchBroom can use libq2pt at all. */
   static bool compiledIn();

@@ -20,8 +20,10 @@
 #include "ui/PathTracer.h"
 
 #include "base/Logger.h"
+#include "fs/DiskIO.h"
 #include "fs/File.h"
 #include "fs/FileSystem.h"
+#include "fs/PathInfo.h"
 #include "fs/PathMatcher.h"
 #include "fs/Reader.h"
 #include "fs/TraversalMode.h"
@@ -188,6 +190,9 @@ struct PathTracer::Impl
   Api api;
   q2pt_context_t* context = nullptr;
   const fs::FileSystem* fileSystem = nullptr;
+  // the map's own .mat beside the map file, read from disk under the name mapMaterialName
+  std::string mapMaterialName;
+  std::filesystem::path mapMaterialDiskPath;
   Logger* logger = nullptr;
   int width = 0, height = 0;
   bool hasWorld = false;
@@ -267,7 +272,10 @@ struct PathTracer::Impl
   static void* loadFile(void* user, const char* path, size_t* size)
   {
     auto& self = *static_cast<Impl*>(user);
-    auto file = self.fileSystem->openFile(path);
+    auto file = !self.mapMaterialDiskPath.empty() && path == self.mapMaterialName
+                  ? fs::Disk::openFile(self.mapMaterialDiskPath)
+                      | kdl::transform([](auto f) { return std::shared_ptr<fs::File>{f}; })
+                  : self.fileSystem->openFile(path);
     if (file.is_error())
     {
       return nullptr;
@@ -430,7 +438,8 @@ std::unique_ptr<PathTracer> PathTracer::create(
   const fs::FileSystem& gameFileSystem,
   Logger& logger,
   const int width,
-  const int height)
+  const int height,
+  const std::filesystem::path& mapPath)
 {
   auto impl = std::make_unique<Impl>();
   impl->fileSystem = &gameFileSystem;
@@ -468,6 +477,25 @@ std::unique_ptr<PathTracer> PathTracer::create(
   {
     materialNames.push_back("materials/" + path.filename().string());
   }
+
+  // the map's own materials come last, so they win, as Q2RTX's MAT_ChangeMap does
+  if (!mapPath.empty())
+  {
+    const auto stem = mapPath.stem().string();
+    const auto name = "maps/" + stem + ".mat";
+    const auto besideMap = mapPath.parent_path() / (stem + ".mat");
+    if (fs::Disk::pathInfo(besideMap) == fs::PathInfo::File)
+    {
+      impl->mapMaterialName = name;
+      impl->mapMaterialDiskPath = besideMap;
+      materialNames.push_back(name);
+    }
+    else if (gameFileSystem.pathInfo(name) == fs::PathInfo::File)
+    {
+      materialNames.push_back(name);
+    }
+  }
+
   auto materialFiles = std::vector<const char*>{};
   for (const auto& name : materialNames)
   {
@@ -824,7 +852,12 @@ std::filesystem::path PathTracer::defaultLibraryPath()
 }
 
 std::unique_ptr<PathTracer> PathTracer::create(
-  const std::filesystem::path&, const fs::FileSystem&, Logger& logger, int, int)
+  const std::filesystem::path&,
+  const fs::FileSystem&,
+  Logger& logger,
+  int,
+  int,
+  const std::filesystem::path&)
 {
   logger.log(
     LogLevel::Error,

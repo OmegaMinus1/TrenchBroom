@@ -61,6 +61,7 @@ private:
   std::chrono::steady_clock::time_point m_pathTraceStart;
   // when the scene was last sent: rebuilds while editing are spaced out
   std::chrono::steady_clock::time_point m_pathTraceLastBuild;
+  std::filesystem::path m_pathTraceMapPath;  // whose own .mat the path tracer loaded
   // material editor changes this session, replayed when the path tracer starts again
   std::map<std::pair<std::string, std::string>, std::string> m_pathTraceMaterialEdits;
 

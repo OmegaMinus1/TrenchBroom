@@ -283,6 +283,12 @@ bool MapView3D::renderPathTraced()
     return false;
   }
 
+  if (m_pathTracer && m_document.map().path() != m_pathTraceMapPath)
+  {
+    // saved under a new name: its own materials may differ
+    resetPathTracer();
+  }
+
   if (!m_pathTracer)
   {
     auto library = pref(Preferences::PathTracerLibrary);
@@ -295,7 +301,9 @@ bool MapView3D::renderPathTraced()
       m_document.map().assetManager().gameFileSystem(),
       m_document.logger(),
       width,
-      height);
+      height,
+      m_document.map().path());
+    m_pathTraceMapPath = m_document.map().path();
     if (!m_pathTracer)
     {
       // logged; tried again when the preference changes
