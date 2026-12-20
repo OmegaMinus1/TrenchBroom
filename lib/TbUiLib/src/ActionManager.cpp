@@ -38,6 +38,7 @@
 #include "ui/MapViewBase.h"
 #include "ui/MapViewToolBox.h" // IWYU pragma: keep
 #include "ui/MapWindow.h"
+#include "ui/PathTracer.h"
 #include "ui/StandardShortcut.h"
 
 #include "kd/contracts.h"
@@ -1804,6 +1805,15 @@ void ActionManager::createViewMenu()
   }));
 
   viewMenu.addSeparator();
+  viewMenu.addItem(addAction(Action{
+    "Menu/View/Path Traced 3D View",
+    "Path Traced 3D View",
+    ActionContext::Any,
+    KeySequence{},
+    [](auto& context) { context.mapView().togglePathTracedView(); },
+    [](const auto& context) { return context.hasDocument() && PathTracer::compiledIn(); },
+    [](const auto&) { return pref(Preferences::PathTracedView); },
+  }));
   viewMenu.addItem(addAction(Action{
     "Menu/View/Isolate",
     "Isolate Selection",

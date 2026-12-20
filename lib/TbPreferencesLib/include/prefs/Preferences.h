@@ -291,6 +291,12 @@ inline auto FaceRenderMode =
 
 inline auto ShadeFaces = Preference<bool>{"Map view/Shade faces", true};
 inline auto ShowFog = Preference<bool>{"Map view/Show fog", false};
+
+// Draw the 3D view with Q2RTX's path tracer (libq2pt); see ui::PathTracer
+inline auto PathTracedView = Preference<bool>{"Map view/Path traced", false};
+// libq2pt.so to load; empty: the one next to the Q2RTX checkout TrenchBroom was built with
+inline auto PathTracerLibrary =
+  Preference<std::filesystem::path>{"Path tracer/Library", std::filesystem::path{}};
 inline auto ShowEdges = Preference<bool>{"Map view/Show edges", true};
 
 inline auto ShowSoftMapBounds = Preference<bool>{"Map view/Show soft map bounds", true};

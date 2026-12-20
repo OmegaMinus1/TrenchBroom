@@ -22,7 +22,9 @@
 #include "base/NotifierConnection.h"
 #include "ui/MapViewBase.h"
 
+#include <chrono>
 #include <filesystem>
+#include <memory>
 #include <vector>
 
 class QKeyEvent;
@@ -36,6 +38,7 @@ class PerspectiveCamera;
 
 namespace ui
 {
+class PathTracer;
 class FlyModeHelper;
 
 class MapView3D : public MapViewBase
@@ -45,6 +48,12 @@ private:
   std::unique_ptr<gl::PerspectiveCamera> m_camera;
   std::unique_ptr<FlyModeHelper> m_flyModeHelper;
   bool m_ignoreCameraChangeEvents = false;
+
+  // the path-traced view (Preferences::PathTracedView)
+  std::unique_ptr<PathTracer> m_pathTracer;
+  bool m_pathTracerFailed = false;
+  bool m_pathTraceSceneDirty = true;
+  std::chrono::steady_clock::time_point m_pathTraceStart;
 
   NotifierConnection m_notifierConnection;
 
@@ -62,6 +71,14 @@ private: // notification
   void connectObservers();
   void cameraDidChange(const gl::Camera& camera);
   void preferenceDidChange(const std::filesystem::path& path);
+  void pathTraceSceneDidChange();
+  void pathTraceNodesDidChange(const std::vector<mdl::Node*>& nodes);
+  void pathTraceAssetsDidChange();
+
+private: // path tracing
+  bool pathTracing() const;
+  void resetPathTracer();
+  bool renderPathTraced();
 
 protected: // QWidget overrides
   void keyPressEvent(QKeyEvent* event) override;

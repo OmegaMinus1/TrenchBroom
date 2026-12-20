@@ -854,6 +854,11 @@ void MapViewBase::toggleShowFog()
   togglePref(Preferences::ShowFog);
 }
 
+void MapViewBase::togglePathTracedView()
+{
+  togglePref(Preferences::PathTracedView);
+}
+
 void MapViewBase::toggleShowEdges()
 {
   togglePref(Preferences::ShowEdges);

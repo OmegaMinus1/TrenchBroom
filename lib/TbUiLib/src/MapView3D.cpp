@@ -25,6 +25,7 @@
 #include "mdl/BrushFace.h"
 #include "mdl/BrushNode.h"
 #include "mdl/EntityNode.h"
+#include "mdl/AssetManager.h"
 #include "mdl/Grid.h"
 #include "mdl/GroupNode.h"
 #include "mdl/HitAdapter.h"
@@ -32,6 +33,7 @@
 #include "mdl/LayerNode.h"
 #include "mdl/Map_Picking.h"
 #include "mdl/PatchNode.h"
+#include "mdl/PathTraceScene.h"
 #include "mdl/PickResult.h"
 #include "mdl/PointTrace.h"
 #include "mdl/WorldNode.h"
@@ -59,6 +61,7 @@
 #include "ui/FlyModeHelper.h"
 #include "ui/MapDocument.h"
 #include "ui/MapViewToolBox.h"
+#include "ui/PathTracer.h"
 #include "ui/MoveObjectsToolController.h"
 #include "ui/RotateToolController.h"
 #include "ui/ScaleToolController.h"
@@ -71,6 +74,8 @@
 
 #include "kd/contracts.h"
 #include "kd/set_temp.h"
+
+#include <QTimer>
 
 #include "vm/util.h"
 
@@ -93,7 +98,10 @@ MapView3D::MapView3D(
   mapViewBaseVirtualInit();
 }
 
-MapView3D::~MapView3D() = default;
+MapView3D::~MapView3D()
+{
+  resetPathTracer();
+}
 
 const gl::PerspectiveCamera& MapView3D::perspectiveCamera() const
 {
@@ -140,6 +148,17 @@ void MapView3D::connectObservers()
   auto& prefs = PreferenceManager::instance();
   m_notifierConnection +=
     prefs.preferenceDidChangeNotifier.connect(this, &MapView3D::preferenceDidChange);
+
+  m_notifierConnection += m_document.documentDidChangeNotifier.connect(
+    this, &MapView3D::pathTraceSceneDidChange);
+  m_notifierConnection += m_document.nodeVisibilityDidChangeNotifier.connect(
+    this, &MapView3D::pathTraceNodesDidChange);
+  // a new map or new assets (mod, game path) replace the file system the path tracer
+  // reads through: start it again
+  m_notifierConnection += m_document.documentWasLoadedNotifier.connect(
+    this, &MapView3D::pathTraceAssetsDidChange);
+  m_notifierConnection += m_document.assetsDidChangeNotifier.connect(
+    this, &MapView3D::pathTraceAssetsDidChange);
 }
 
 void MapView3D::cameraDidChange(const gl::Camera& /* camera */)
@@ -158,6 +177,105 @@ void MapView3D::preferenceDidChange(const std::filesystem::path& path)
     m_camera->setFov(pref(Preferences::CameraFov));
     update();
   }
+  else if (
+    path == Preferences::PathTracedView.path || path == Preferences::PathTracerLibrary.path)
+  {
+    // switching off frees the GPU; switching on tries again after a failure
+    resetPathTracer();
+    update();
+  }
+}
+
+void MapView3D::pathTraceSceneDidChange()
+{
+  m_pathTraceSceneDirty = true;
+}
+
+void MapView3D::pathTraceNodesDidChange(const std::vector<mdl::Node*>&)
+{
+  m_pathTraceSceneDirty = true;
+}
+
+void MapView3D::pathTraceAssetsDidChange()
+{
+  resetPathTracer();
+}
+
+bool MapView3D::pathTracing() const
+{
+  return PathTracer::compiledIn() && pref(Preferences::PathTracedView);
+}
+
+void MapView3D::resetPathTracer()
+{
+  if (m_pathTracer)
+  {
+    // its GL objects belong to this view's context
+    makeCurrent();
+    m_pathTracer.reset();
+    doneCurrent();
+  }
+  m_pathTracerFailed = false;
+  m_pathTraceSceneDirty = true;
+}
+
+bool MapView3D::renderPathTraced()
+{
+  const auto r = devicePixelRatioF();
+  const auto width = static_cast<int>(m_camera->viewport().width * r);
+  const auto height = static_cast<int>(m_camera->viewport().height * r);
+  if (m_pathTracerFailed || width <= 0 || height <= 0)
+  {
+    return false;
+  }
+
+  if (!m_pathTracer)
+  {
+    auto library = pref(Preferences::PathTracerLibrary);
+    if (library.empty())
+    {
+      library = PathTracer::defaultLibraryPath();
+    }
+    m_pathTracer = PathTracer::create(
+      library,
+      m_document.map().assetManager().gameFileSystem(),
+      m_document.logger(),
+      width,
+      height);
+    if (!m_pathTracer)
+    {
+      // logged; tried again when the preference changes
+      m_pathTracerFailed = true;
+      return false;
+    }
+    m_pathTraceSceneDirty = true;
+    m_pathTraceStart = std::chrono::steady_clock::now();
+  }
+
+  if (m_pathTraceSceneDirty)
+  {
+    m_pathTracer->setScene(mdl::buildPathTraceScene(m_document.map().worldNode()));
+    m_pathTraceSceneDirty = false;
+  }
+  m_pathTracer->setCamera(*m_camera);
+  const auto seconds = std::chrono::duration<double>(
+                         std::chrono::steady_clock::now() - m_pathTraceStart)
+                         .count();
+  const auto animated = m_pathTracer->updateLights(seconds);
+
+  if (!m_pathTracer->render(*context(), width, height))
+  {
+    return false;
+  }
+
+  // keep refining the picture, and keep animated light styles moving
+  if (
+    animated
+    || m_pathTracer->accumulatedFrames() < m_pathTracer->maxAccumulatedFrames())
+  {
+    QTimer::singleShot(0, this, [this]() { update(); });
+  }
+  return true;
 }
 
 void MapView3D::keyPressEvent(QKeyEvent* event)
@@ -561,6 +679,11 @@ void MapView3D::renderMap(
   render::RenderContext& renderContext,
   render::RenderBatch& renderBatch)
 {
+  if (pathTracing() && renderPathTraced())
+  {
+    // the path tracer drew the map; draw only edges, entities and the tools over it
+    renderContext.setShowFaces(false);
+  }
   renderer.render(renderContext, renderBatch);
 
   const auto& map = m_document.map();

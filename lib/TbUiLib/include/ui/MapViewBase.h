@@ -292,6 +292,7 @@ public: // view filters
   void hideFaces();
   void toggleShadeFaces();
   void toggleShowFog();
+  void togglePathTracedView();
   void toggleShowEdges();
   void showAllEntityLinks();
   void showTransitivelySelectedEntityLinks();
