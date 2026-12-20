@@ -109,6 +109,29 @@ Track 2 is checked against.
 - Done when: the 3D view can switch between GL and PT, and you can select, move and clip
   brushes in PT mode.
 
+### Phase 4b: PBR material editor (user requirement, 2026-12-20)
+TrenchBroom gets an editor for Q2RTX's PBR materials, the `.mat` files under `materials/`
+(`baseq2/materials/baseq2.mat` alone holds about 2,370 entries). One entry per texture name:
+- textures: `texture_base`, `texture_normals` (roughness in alpha), `texture_emissive`,
+  `texture_mask`;
+- factors: `base_factor`, `specular_factor`, `metalness_factor`, `roughness_override`,
+  `bump_scale`, `emissive_factor`, `emissive_threshold`, `default_radiance`;
+- switches: `kind` (REGULAR, CHROME, GLASS, WATER, LAVA, SKY, SLIME, INVISIBLE, SCREEN,
+  CAMERA), `is_light`, `light_styles`, `bsp_radiance`, `synth_emissive`.
+
+The editor:
+- Opens from the material browser or the selected face. It shows the entry for that texture
+  name, or a new one from the `.wal` and any `_n` / `_light` images found beside it.
+- Lets you pick images through the game file system and edit factors with sliders, kind and
+  switches with lists.
+- **Live preview:** each change re-applies the material in the PT viewport (Phase 4) without
+  rebuilding the world. Accumulation restarts.
+- Writes a `.mat` file in the mod's `materials/` folder, never into `baseq2.mat`. It keeps
+  the entry order and comments, and later files override earlier ones as in the game.
+- Needs from q2pt: an API call that sets one material's attributes and images at run time
+  (Q2RTX's own `mat` console command already does this in the game).
+- A preview sphere or cube beside the 3D view, for checking a material away from the map.
+
 ### Phase 5: polish
 - A render-scale slider, plus FSR (Q2RTX already ships it) to keep large maps responsive.
 - Physical sky and sun from worldspawn keys.
