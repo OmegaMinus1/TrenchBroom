@@ -241,8 +241,9 @@ separate path-traced window fed over localhost, without changing the game. The p
 view inside TrenchBroom (Phase 4) does the same job in-process, so TrenchBroom does not
 send on the link.
 
-**Phase 4: done; checked on the GPU through the log (shared image used, scene loads), the
-picture itself not yet looked at.** Configure with
+**Phase 4: done, checked on the GPU in the app (2026-12-20).** The picture is right
+(textured PBR walls and floor, normal maps, fog), edges hide behind solid brushes, and a map
+.mat changes the walls. Q2RTX's .tga replacements no longer make walls see-through. Configure with
 `-DQ2PT_ROOT=/home/om1/Q2RTX`; View > Path Tracer > Path Traced 3D View.
 - `PathTraceScene` turns the map into triangles, materials, fog boxes and N&C lights
   (light styles a–z, custom strings, Hz, loop and ping-pong, target_lighttracker aim).
@@ -269,7 +270,7 @@ sky/sun keys are left: they need key names.
 
 **Left:** worldspawn sky/sun keys (names), moving brush entities in the view
 (`q2pt_set_instances` is there, TrenchBroom doesn't drive it), Windows and macOS, and a
-look at the picture, the material editor and the entity inspector in the app.
+a look at the material editor and the entity inspector in the app.
 
 TrenchBroom reads and writes Q2RTX .mat files (`PbrMaterialFile`), keeping comments and
 order; baseq2.mat (2,388 materials) round-trips byte for byte.
