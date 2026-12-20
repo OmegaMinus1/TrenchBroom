@@ -1,0 +1,28 @@
+//
+// Q2RTX game definition file (.fgd)
+//
+// The Quake 2 entities, plus the entities Q2RTX's path tracer reads from the map.
+//
+
+@include "Quake2.fgd"
+
+//
+// Q2RTX
+//
+
+@SolidClass color(128 160 192) = fog_volume :
+"Fog volume (Q2RTX). The brush's bounding box is filled with fog when the map loads. Q2RTX takes up to 8 per map and blends at most 2 along any ray, so keep them apart."
+[
+	color(color1) : "Fog colour, 0 to 1 per channel" : "0.5 0.5 0.5"
+	half_extinction(float) : "Distance in units over which the fog halves the light passing through it" : "256"
+	softface(choices) : "Face where the fog fades to nothing" : 0 =
+	[
+		0 : "None (uniform fog)"
+		1 : "-X face"
+		2 : "+X face"
+		3 : "-Y face"
+		4 : "+Y face"
+		5 : "-Z face (bottom)"
+		6 : "+Z face (top)"
+	]
+]
