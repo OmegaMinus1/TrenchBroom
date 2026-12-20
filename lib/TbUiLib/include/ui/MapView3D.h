@@ -24,7 +24,10 @@
 
 #include <chrono>
 #include <filesystem>
+#include <map>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 class QKeyEvent;
@@ -54,6 +57,8 @@ private:
   bool m_pathTracerFailed = false;
   bool m_pathTraceSceneDirty = true;
   std::chrono::steady_clock::time_point m_pathTraceStart;
+  // material editor changes this session, replayed when the path tracer starts again
+  std::map<std::pair<std::string, std::string>, std::string> m_pathTraceMaterialEdits;
 
   NotifierConnection m_notifierConnection;
 
@@ -74,6 +79,8 @@ private: // notification
   void pathTraceSceneDidChange();
   void pathTraceNodesDidChange(const std::vector<mdl::Node*>& nodes);
   void pathTraceAssetsDidChange();
+  void pbrMaterialAttributeDidChange(
+    const std::string& material, const std::string& key, const std::string& value);
 
 private: // path tracing
   bool pathTracing() const;

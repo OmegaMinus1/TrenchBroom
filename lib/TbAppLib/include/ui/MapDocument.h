@@ -124,6 +124,10 @@ public:
 
   Notifier<> materialUsageCountsDidChangeNotifier;
 
+  // a PBR material editor changed an attribute: q2pt material name, .mat key, new value
+  Notifier<const std::string&, const std::string&, const std::string&>
+    pbrMaterialAttributeDidChangeNotifier;
+
   Notifier<mdl::VisualEffect> triggerVisualEffectNotifier;
 
   Notifier<> gridDidChangeNotifier;

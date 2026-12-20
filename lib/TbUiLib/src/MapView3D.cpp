@@ -159,6 +159,8 @@ void MapView3D::connectObservers()
     this, &MapView3D::pathTraceAssetsDidChange);
   m_notifierConnection += m_document.assetsDidChangeNotifier.connect(
     this, &MapView3D::pathTraceAssetsDidChange);
+  m_notifierConnection += m_document.pbrMaterialAttributeDidChangeNotifier.connect(
+    this, &MapView3D::pbrMaterialAttributeDidChange);
 }
 
 void MapView3D::cameraDidChange(const gl::Camera& /* camera */)
@@ -199,6 +201,18 @@ void MapView3D::pathTraceNodesDidChange(const std::vector<mdl::Node*>&)
 void MapView3D::pathTraceAssetsDidChange()
 {
   resetPathTracer();
+}
+
+void MapView3D::pbrMaterialAttributeDidChange(
+  const std::string& material, const std::string& key, const std::string& value)
+{
+  m_pathTraceMaterialEdits[{material, key}] = value;
+  if (m_pathTracer)
+  {
+    // q2pt answers FILE_NOT_FOUND for a material the map does not use: nothing to show
+    m_pathTracer->setMaterialAttribute(material, key, value);
+    update();
+  }
 }
 
 bool MapView3D::pathTracing() const
@@ -256,6 +270,11 @@ bool MapView3D::renderPathTraced()
   {
     m_pathTracer->setScene(mdl::buildPathTraceScene(m_document.map().worldNode()));
     m_pathTraceSceneDirty = false;
+    // the scene may bring materials in that were edited before they were in use
+    for (const auto& [materialKey, value] : m_pathTraceMaterialEdits)
+    {
+      m_pathTracer->setMaterialAttribute(materialKey.first, materialKey.second, value);
+    }
   }
   m_pathTracer->setCamera(*m_camera);
   const auto seconds = std::chrono::duration<double>(

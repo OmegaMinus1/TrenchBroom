@@ -22,12 +22,16 @@
 #include "base/Logger.h"
 #include "fs/File.h"
 #include "fs/FileSystem.h"
+#include "fs/PathMatcher.h"
 #include "fs/Reader.h"
+#include "fs/TraversalMode.h"
 #include "gl/Camera.h"
 #include "gl/PerspectiveCamera.h"
 #include "vm/vec.h"
 #include "mdl/PathTraceScene.h"
 #include "ui/GlFunctions.h"
+
+#include "kd/result.h"
 
 #include <QLibrary>
 #include <QOpenGLFunctions>
@@ -450,7 +454,25 @@ std::unique_ptr<PathTracer> PathTracer::create(
     return nullptr;
   }
 
-  static const char* const materialFiles[] = {"materials/baseq2.mat"};
+  // every materials/*.mat, by file name, as Q2RTX's MAT_Init reads them: the mod's own
+  // file (the PBR material editor's) comes in after baseq2.mat
+  auto materialPaths =
+    gameFileSystem.find("materials", fs::TraversalMode::Flat, fs::makeExtensionPathMatcher({".mat"}))
+    | kdl::value_or(std::vector<std::filesystem::path>{});
+  std::ranges::sort(materialPaths, [](const auto& lhs, const auto& rhs) {
+    return lhs.filename().string() < rhs.filename().string();
+  });
+  auto materialNames = std::vector<std::string>{};
+  for (const auto& path : materialPaths)
+  {
+    materialNames.push_back("materials/" + path.filename().string());
+  }
+  auto materialFiles = std::vector<const char*>{};
+  for (const auto& name : materialNames)
+  {
+    materialFiles.push_back(name.c_str());
+  }
+
   auto info = q2pt_create_info_t{};
   info.host.user = impl.get();
   info.host.log = &Impl::log;
@@ -458,8 +480,8 @@ std::unique_ptr<PathTracer> PathTracer::create(
   info.host.free_file = &Impl::freeFile;
   info.width = uint32_t(impl->width);
   info.height = uint32_t(impl->height);
-  info.material_files = materialFiles;
-  info.material_file_count = 1;
+  info.material_files = materialFiles.data();
+  info.material_file_count = uint32_t(materialFiles.size());
   if (const auto r = impl->api.create(&info, &impl->context); r != Q2PT_OK)
   {
     impl->context = nullptr;

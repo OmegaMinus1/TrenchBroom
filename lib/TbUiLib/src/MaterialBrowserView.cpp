@@ -501,6 +501,14 @@ void MaterialBrowserView::doContextMenu(
         tr("Edit PBR Material..."), this, [&, material = &cellData(*cell)]() {
           auto* editor =
             createPbrMaterialEditor(m_document.map(), material->name(), window());
+          // live preview in the path-traced view, which names materials as maps do
+          const auto notify = [&document = m_document, name = material->name()](
+                                const QString&, const QString& key, const QString& value) {
+            document.pbrMaterialAttributeDidChangeNotifier(
+              name, key.toStdString(), value.toStdString());
+          };
+          connect(editor, &PbrMaterialEditor::attributeChanged, this, notify);
+          connect(editor, &PbrMaterialEditor::attributeRemoved, this, notify);
           editor->show();
         });
     }
