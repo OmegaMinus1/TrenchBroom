@@ -98,6 +98,13 @@ std::vector<QColor> collectColors(
   const auto visitEntityNode = [&](const auto& node) {
     if (const auto* propertyValue = node.entity().property(propertyKey))
     {
+      if (const auto hdr = mdl::parseHdrEntityColor(
+            node.entity().definition(), propertyKey, *propertyValue))
+      {
+        // brighter than 1: show the hue
+        colors.insert(toQColor(Rgb{hdr->hue}));
+        return;
+      }
       parseEntityColorPropertyValue(
         node.entity().definition(), propertyKey, *propertyValue)
         | kdl::transform([&](const auto entityColorProperty) {

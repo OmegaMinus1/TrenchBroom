@@ -24,6 +24,8 @@
 #include "kd/reflection_impl.h"
 #include "kd/result_fold.h"
 
+#include <algorithm>
+
 #include <fmt/format.h>
 #include <fmt/ostream.h>
 #include <fmt/ranges.h>
@@ -77,6 +79,64 @@ std::string entityColorPropertyToString(
 } // namespace
 
 kdl_reflect_impl(EntityColorPropertyValue);
+
+std::optional<HdrEntityColor> parseHdrEntityColor(
+  const EntityDefinition* entityDefinition,
+  const std::string& propertyKey,
+  const std::string& propertyValue)
+{
+  const auto* propertyDefinition = getPropertyDefinition(entityDefinition, propertyKey);
+  if (
+    !propertyDefinition
+    || !std::holds_alternative<PropertyValueTypes::Color<RgbF>>(
+      propertyDefinition->valueType))
+  {
+    return std::nullopt;
+  }
+
+  const auto parts = kdl::str_split(propertyValue, " ");
+  if (parts.size() < 3)
+  {
+    return std::nullopt;
+  }
+  float c[3];
+  for (size_t i = 0; i < 3; ++i)
+  {
+    const auto& part = parts[i];
+    if (
+      vm::from_chars(part.data(), part.data() + part.length(), c[i]).ec != std::errc{}
+      || c[i] < 0.0f)
+    {
+      return std::nullopt;
+    }
+  }
+  const auto scale = std::max({c[0], c[1], c[2]});
+  if (scale <= 1.0f)
+  {
+    return std::nullopt;
+  }
+  return parseExtraColorComponents(parts | std::views::drop(3))
+         | kdl::transform([&](auto extraComponents) {
+             return std::optional{HdrEntityColor{
+               RgbF{c[0] / scale, c[1] / scale, c[2] / scale},
+               scale,
+               std::move(extraComponents)}};
+           })
+         | kdl::value_or(std::optional<HdrEntityColor>{});
+}
+
+std::string hdrEntityColorToString(
+  const RgbF& hue, const float scale, const std::vector<float>& extraComponents)
+{
+  const auto color = fmt::format(
+    "{} {} {}",
+    hue.get<ColorChannel::r>() * scale,
+    hue.get<ColorChannel::g>() * scale,
+    hue.get<ColorChannel::b>() * scale);
+  return !extraComponents.empty()
+           ? fmt::format("{} {}", color, fmt::join(extraComponents, " "))
+           : color;
+}
 
 Result<EntityColorPropertyValue> parseEntityColorPropertyValue(
   const EntityDefinition* entityDefinition,

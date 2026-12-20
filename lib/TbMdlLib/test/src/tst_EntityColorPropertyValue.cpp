@@ -26,6 +26,33 @@
 namespace tb::mdl
 {
 
+TEST_CASE("parseHdrEntityColor")
+{
+  const auto entityDefinition = EntityDefinition{
+    "light",
+    Color{},
+    "",
+    {
+      PropertyDefinition{"_color", PropertyValueTypes::Color<RgbF>{}, "", ""},
+      PropertyDefinition{"color255", PropertyValueTypes::Color<RgbB>{}, "", ""},
+    }};
+
+  const auto hdr = parseHdrEntityColor(&entityDefinition, "_color", "8000 4000 0");
+  REQUIRE(hdr);
+  CHECK(hdr->scale == 8000.0f);
+  CHECK(hdr->hue == RgbF{1.0f, 0.5f, 0.0f});
+  CHECK(hdrEntityColorToString(RgbF{0.0f, 0.25f, 1.0f}, hdr->scale, {}) == "0 2000 8000");
+  CHECK(hdrEntityColorToString(RgbF{1.0f, 1.0f, 1.0f}, 2.0f, {300.0f}) == "2 2 2 300");
+
+  // within 0 to 1, bytes, undeclared keys and junk are not HDR
+  CHECK(!parseHdrEntityColor(&entityDefinition, "_color", "0.5 1 0"));
+  CHECK(!parseHdrEntityColor(&entityDefinition, "color255", "255 128 0"));
+  CHECK(!parseHdrEntityColor(&entityDefinition, "other", "8 0 0"));
+  CHECK(!parseHdrEntityColor(nullptr, "_color", "8 0 0"));
+  CHECK(!parseHdrEntityColor(&entityDefinition, "_color", "8 x 0"));
+  CHECK(!parseHdrEntityColor(&entityDefinition, "_color", "8 0"));
+}
+
 TEST_CASE("EntityColorPropertyValue")
 {
   SECTION("parseEntityColorPropertyValue")

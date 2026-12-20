@@ -25,6 +25,7 @@
 
 #include "kd/reflection_decl.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -47,6 +48,29 @@ Result<EntityColorPropertyValue> parseEntityColorPropertyValue(
   const EntityDefinition* entityDefinition,
   const std::string& propertyKey,
   const std::string& propertyValue);
+
+/**
+ * A float colour brighter than 1, as path-traced lights use ("8000 0 0"): its hue as a
+ * 0 to 1 colour and the brightness it was divided by. Only for properties the entity
+ * definition declares as 0 to 1 colours (color1), where values above 1 cannot be 0 to
+ * 255 bytes; nothing for other properties, colours within 0 to 1 or values that are not
+ * three numbers.
+ */
+struct HdrEntityColor
+{
+  RgbF hue;
+  float scale = 1.0f;
+  std::vector<float> extraComponents;  // what follows the colour, e.g. a brightness
+};
+
+std::optional<HdrEntityColor> parseHdrEntityColor(
+  const EntityDefinition* entityDefinition,
+  const std::string& propertyKey,
+  const std::string& propertyValue);
+
+/** The colour times scale, as "r g b" floats followed by the extra components. */
+std::string hdrEntityColorToString(
+  const RgbF& hue, float scale, const std::vector<float>& extraComponents);
 
 Result<std::string> entityColorPropertyToString(
   const EntityDefinition* entityDefinition,

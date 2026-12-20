@@ -275,6 +275,20 @@ bool setEntityColorProperty(Map& map, const std::string& key, const Rgb& newColo
                 | kdl::value()
             : std::vector<float>{};
 
+        // a picked 0 to 1 colour keeps the brightness of a float colour above 1, as
+        // path-traced lights use
+        if (newColor.is<RgbF>() && oldValue)
+        {
+          if (const auto hdr = parseHdrEntityColor(entity.definition(), key, *oldValue))
+          {
+            entity.addOrUpdateProperty(
+              key,
+              hdrEntityColorToString(
+                newColor.to<RgbF>(), hdr->scale, hdr->extraComponents));
+            return true;
+          }
+        }
+
         return entityColorPropertyToString(
                  entity.definition(), key, {newColor, extraComponents})
                | kdl::transform([&](const auto& newValueStr) {

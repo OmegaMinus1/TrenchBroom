@@ -861,6 +861,14 @@ TEST_CASE("Map_Entities")
       CHECK(entityNode->entity().properties() == expectedProperties);
     }
 
+    SECTION("a 0 to 1 colour above 1 keeps its brightness")
+    {
+      setEntityProperty(map, "color1", "8000 0 0 0.4");
+      REQUIRE(setEntityColorProperty(map, "color1", RgbF{0.0f, 0.5f, 1.0f}));
+      REQUIRE(entityNode->entity().property("color1"));
+      CHECK(*entityNode->entity().property("color1") == "0 4000 8000 0.4");
+    }
+
     SECTION("multiple entities selected")
     {
       const auto originalEntity2 = Entity{{
