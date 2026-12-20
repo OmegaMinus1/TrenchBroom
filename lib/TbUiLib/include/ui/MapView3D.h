@@ -59,6 +59,8 @@ private:
   bool m_pathTraceSceneDirty = true;
   bool m_pathTraceSceneIncomplete = false;  // built before all texture sizes were known
   std::chrono::steady_clock::time_point m_pathTraceStart;
+  // when the scene was last sent: rebuilds while editing are spaced out
+  std::chrono::steady_clock::time_point m_pathTraceLastBuild;
   // material editor changes this session, replayed when the path tracer starts again
   std::map<std::pair<std::string, std::string>, std::string> m_pathTraceMaterialEdits;
 

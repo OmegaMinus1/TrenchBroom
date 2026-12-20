@@ -308,8 +308,21 @@ bool MapView3D::renderPathTraced()
     m_pathTraceStart = std::chrono::steady_clock::now();
   }
 
-  if (m_pathTraceSceneDirty)
+  // rebuilding the whole scene is slow on big maps: while a brush is dragged, send it at
+  // most every 200 ms and show the last one in between
+  constexpr auto minBuildInterval = std::chrono::milliseconds{200};
+  const auto now = std::chrono::steady_clock::now();
+  auto waitingToBuild = false;
+  if (m_pathTraceSceneDirty && now - m_pathTraceLastBuild < minBuildInterval)
   {
+    waitingToBuild = true;
+    const auto wait = std::chrono::duration_cast<std::chrono::milliseconds>(
+      minBuildInterval - (now - m_pathTraceLastBuild));
+    QTimer::singleShot(int(wait.count()) + 1, this, [this]() { update(); });
+  }
+  else if (m_pathTraceSceneDirty)
+  {
+    m_pathTraceLastBuild = now;
     const auto scene = mdl::buildPathTraceScene(m_document.map().worldNode());
     m_pathTraceSceneIncomplete = scene.facesWithoutTextureSize > 0;
     m_pathTracer->setScene(scene);
@@ -333,8 +346,9 @@ bool MapView3D::renderPathTraced()
 
   // keep refining the picture, and keep animated light styles moving
   if (
-    animated
-    || m_pathTracer->accumulatedFrames() < m_pathTracer->maxAccumulatedFrames())
+    !waitingToBuild
+    && (animated
+        || m_pathTracer->accumulatedFrames() < m_pathTracer->maxAccumulatedFrames()))
   {
     QTimer::singleShot(0, this, [this]() { update(); });
   }
