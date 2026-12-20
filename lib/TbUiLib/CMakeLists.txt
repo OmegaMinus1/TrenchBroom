@@ -121,6 +121,7 @@ target_sources(TbUiLib
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MultiPaneMapView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ObjExportDialog.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/OnePaneMapView.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/PathTracer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/PbrMaterialEditor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/PopupButton.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/PopupWindow.cpp
@@ -310,6 +311,7 @@ target_sources(TbUiLib
     ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/MultiPaneMapView.h
     ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/ObjExportDialog.h
     ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/OnePaneMapView.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/PathTracer.h
     ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/PbrMaterialEditor.h
     ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/PopupButton.h
     ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/PopupWindow.h
@@ -404,6 +406,21 @@ target_link_libraries(TbUiLib
 )
 
 set_target_properties(TbUiLib PROPERTIES AUTOMOC TRUE)
+
+# Q2RTX's path tracer (libq2pt) for the path-traced 3D view. Only its headers are
+# needed at build time: the library is loaded when the view is switched on.
+set(Q2PT_ROOT "" CACHE PATH "Q2RTX checkout with inc/q2pt/q2pt.h, for the path-traced view")
+if(Q2PT_ROOT)
+    find_package(Vulkan REQUIRED)
+    if(NOT EXISTS "${Q2PT_ROOT}/inc/q2pt/q2pt.h")
+        message(FATAL_ERROR "Q2PT_ROOT=${Q2PT_ROOT} has no inc/q2pt/q2pt.h")
+    endif()
+    target_include_directories(TbUiLib PRIVATE "${Q2PT_ROOT}/inc" ${Vulkan_INCLUDE_DIRS})
+    target_compile_definitions(TbUiLib PRIVATE
+        TB_WITH_Q2PT
+        TB_Q2PT_DEFAULT_LIBRARY="${Q2PT_ROOT}/build/libq2pt.so")
+    message(STATUS "Path-traced view: on (Q2PT_ROOT=${Q2PT_ROOT})")
+endif()
 
 if(APPLE)
     # Silence macOS OpenGL deprecation warnings
