@@ -25,6 +25,7 @@
 #include "fs/Reader.h"
 #include "gl/Camera.h"
 #include "gl/PerspectiveCamera.h"
+#include "vm/vec.h"
 #include "mdl/PathTraceScene.h"
 #include "ui/GlFunctions.h"
 
@@ -51,17 +52,13 @@ namespace tb::ui
 namespace
 {
 
-// GL_EXT_memory_object, GL_EXT_memory_object_fd, GL_EXT_semaphore(_fd), framebuffers
+// GL_EXT_memory_object, GL_EXT_memory_object_fd, GL_EXT_semaphore(_fd)
 constexpr GLenum GL_HANDLE_TYPE_OPAQUE_FD_EXT_ = 0x9586;
 constexpr GLenum GL_DEDICATED_MEMORY_OBJECT_EXT_ = 0x9581;
 constexpr GLenum GL_LAYOUT_GENERAL_EXT_ = 0x958D;
 constexpr GLenum GL_DEVICE_UUID_EXT_ = 0x9597;
 constexpr GLenum GL_TEXTURE_TILING_EXT_ = 0x9580;
 constexpr GLenum GL_OPTIMAL_TILING_EXT_ = 0x9584;
-constexpr GLenum GL_READ_FRAMEBUFFER_ = 0x8CA8;
-constexpr GLenum GL_READ_FRAMEBUFFER_BINDING_ = 0x8CAA;
-constexpr GLenum GL_COLOR_ATTACHMENT0_ = 0x8CE0;
-constexpr GLenum GL_FRAMEBUFFER_COMPLETE_ = 0x8CD5;
 
 using PFN_CreateMemoryObjects = void (*)(GLsizei, GLuint*);
 using PFN_DeleteMemoryObjects = void (*)(GLsizei, const GLuint*);
@@ -76,13 +73,6 @@ using PFN_WaitSemaphore = void (*)(
 using PFN_SignalSemaphore = void (*)(
   GLuint, GLuint, const GLuint*, GLuint, const GLuint*, const GLenum*);
 using PFN_GetUnsignedBytei_v = void (*)(GLenum, GLuint, GLubyte*);
-using PFN_GenFramebuffers = void (*)(GLsizei, GLuint*);
-using PFN_DeleteFramebuffers = void (*)(GLsizei, const GLuint*);
-using PFN_BindFramebuffer = void (*)(GLenum, GLuint);
-using PFN_FramebufferTexture2D = void (*)(GLenum, GLenum, GLenum, GLuint, GLint);
-using PFN_CheckFramebufferStatus = GLenum (*)(GLenum);
-using PFN_BlitFramebuffer = void (*)(
-  GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
 
 struct GlExt
 {
@@ -97,12 +87,6 @@ struct GlExt
   PFN_WaitSemaphore waitSemaphore = nullptr;
   PFN_SignalSemaphore signalSemaphore = nullptr;
   PFN_GetUnsignedBytei_v getUnsignedBytei_v = nullptr;
-  PFN_GenFramebuffers genFramebuffers = nullptr;
-  PFN_DeleteFramebuffers deleteFramebuffers = nullptr;
-  PFN_BindFramebuffer bindFramebuffer = nullptr;
-  PFN_FramebufferTexture2D framebufferTexture2D = nullptr;
-  PFN_CheckFramebufferStatus checkFramebufferStatus = nullptr;
-  PFN_BlitFramebuffer blitFramebuffer = nullptr;
 
   bool load(QOpenGLContext& context)
   {
@@ -125,14 +109,7 @@ struct GlExt
     get(waitSemaphore, "glWaitSemaphoreEXT");
     get(signalSemaphore, "glSignalSemaphoreEXT");
     get(getUnsignedBytei_v, "glGetUnsignedBytei_vEXT");
-    get(genFramebuffers, "glGenFramebuffers", "glGenFramebuffersEXT");
-    get(deleteFramebuffers, "glDeleteFramebuffers", "glDeleteFramebuffersEXT");
-    get(bindFramebuffer, "glBindFramebuffer", "glBindFramebufferEXT");
-    get(framebufferTexture2D, "glFramebufferTexture2D", "glFramebufferTexture2DEXT");
-    get(checkFramebufferStatus, "glCheckFramebufferStatus", "glCheckFramebufferStatusEXT");
-    get(blitFramebuffer, "glBlitFramebuffer", "glBlitFramebufferEXT");
-    return genFramebuffers && deleteFramebuffers && bindFramebuffer && framebufferTexture2D
-           && checkFramebufferStatus && blitFramebuffer;
+    return true;
   }
 
   bool hasInterop() const
@@ -162,6 +139,7 @@ struct Api
   decltype(&q2pt_set_world) setWorld = nullptr;
   decltype(&q2pt_set_camera) setCamera = nullptr;
   decltype(&q2pt_set_fog) setFog = nullptr;
+  decltype(&q2pt_set_lights) setLights = nullptr;
   decltype(&q2pt_set_option) setOption = nullptr;
   decltype(&q2pt_accumulated_frames) accumulatedFrames = nullptr;
   decltype(&q2pt_get_vulkan) getVulkan = nullptr;
@@ -185,6 +163,7 @@ struct Api
     get(setWorld, "q2pt_set_world");
     get(setCamera, "q2pt_set_camera");
     get(setFog, "q2pt_set_fog");
+    get(setLights, "q2pt_set_lights");
     get(setOption, "q2pt_set_option");
     get(accumulatedFrames, "q2pt_accumulated_frames");
     get(getVulkan, "q2pt_get_vulkan");
@@ -209,6 +188,11 @@ struct PathTracer::Impl
   bool hasWorld = false;
   uint32_t maxAccumulated = 500;
 
+  std::vector<mdl::PathTraceScene::Light> lights;
+  std::vector<q2pt_light_t> sentLights;
+  bool lightsSent = false;
+  vm::vec3f cameraPosition;
+
   // the picture in GL
   GlExt gl;
   bool glLoaded = false;
@@ -216,7 +200,6 @@ struct PathTracer::Impl
   bool shared = false;
   bool firstSharedFrame = true;
   GLuint memoryObject = 0, texture = 0, readySemaphore = 0, releaseSemaphore = 0;
-  GLuint framebuffer = 0;
   std::vector<uint8_t> pixels;
 
   ~Impl()
@@ -237,10 +220,6 @@ struct PathTracer::Impl
       return;
     }
     auto* f = &getGlFunctions("PathTracer::releaseGl", QOpenGLContext::currentContext());
-    if (framebuffer)
-    {
-      gl.deleteFramebuffers(1, &framebuffer);
-    }
     if (texture && f)
     {
       f->glDeleteTextures(1, &texture);
@@ -257,7 +236,7 @@ struct PathTracer::Impl
     {
       gl.deleteMemoryObjects(1, &memoryObject);
     }
-    framebuffer = texture = readySemaphore = releaseSemaphore = memoryObject = 0;
+    texture = readySemaphore = releaseSemaphore = memoryObject = 0;
     shared = false;
     firstSharedFrame = true;
   }
@@ -330,21 +309,6 @@ struct PathTracer::Impl
     f.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
   }
 
-  bool makeFramebuffer()
-  {
-    auto previous = GLint{0};
-    QOpenGLContext::currentContext()->functions()->glGetIntegerv(
-      GL_READ_FRAMEBUFFER_BINDING_, &previous);
-    gl.genFramebuffers(1, &framebuffer);
-    gl.bindFramebuffer(GL_READ_FRAMEBUFFER_, framebuffer);
-    gl.framebufferTexture2D(
-      GL_READ_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D, texture, 0);
-    const auto complete =
-      gl.checkFramebufferStatus(GL_READ_FRAMEBUFFER_) == GL_FRAMEBUFFER_COMPLETE_;
-    gl.bindFramebuffer(GL_READ_FRAMEBUFFER_, GLuint(previous));
-    return complete;
-  }
-
   bool setUpShared(QOpenGLContext& glContext, QOpenGLFunctions_2_1& f)
   {
     if (!gl.hasInterop() || !sameGpu(glContext))
@@ -380,7 +344,7 @@ struct PathTracer::Impl
     gl.importSemaphoreFd(
       releaseSemaphore, GL_HANDLE_TYPE_OPAQUE_FD_EXT_, image.release_semaphore_fd);
 
-    if (f.glGetError() != GL_NO_ERROR || !makeFramebuffer())
+    if (f.glGetError() != GL_NO_ERROR)
     {
       releaseGl();
       api.destroySharedImage(context);
@@ -396,19 +360,46 @@ struct PathTracer::Impl
     f.glTexImage2D(
       GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     pixels.resize(size_t(width) * size_t(height) * 4);
-    return makeFramebuffer();
+    return f.glGetError() == GL_NO_ERROR;
   }
 
-  void blit(int viewWidth, int viewHeight)
+  // Draws the texture over the whole viewport. A quad rather than a framebuffer blit, as
+  // the view's framebuffer may be multisampled.
+  void draw(QOpenGLFunctions_2_1& f)
   {
-    auto previous = GLint{0};
-    QOpenGLContext::currentContext()->functions()->glGetIntegerv(
-      GL_READ_FRAMEBUFFER_BINDING_, &previous);
-    gl.bindFramebuffer(GL_READ_FRAMEBUFFER_, framebuffer);
-    // the image's first row is the top: flip it into GL's bottom-up framebuffer
-    gl.blitFramebuffer(
-      0, 0, width, height, 0, viewHeight, viewWidth, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    gl.bindFramebuffer(GL_READ_FRAMEBUFFER_, GLuint(previous));
+    f.glPushAttrib(GL_ALL_ATTRIB_BITS);
+    f.glUseProgram(0);
+    f.glDisable(GL_DEPTH_TEST);
+    f.glDisable(GL_BLEND);
+    f.glDisable(GL_CULL_FACE);
+    f.glDepthMask(GL_FALSE);
+    f.glActiveTexture(GL_TEXTURE0);
+    f.glEnable(GL_TEXTURE_2D);
+    f.glBindTexture(GL_TEXTURE_2D, texture);
+    f.glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+    f.glMatrixMode(GL_PROJECTION);
+    f.glPushMatrix();
+    f.glLoadIdentity();
+    f.glMatrixMode(GL_MODELVIEW);
+    f.glPushMatrix();
+    f.glLoadIdentity();
+    // the image's first row is the top
+    f.glBegin(GL_QUADS);
+    f.glTexCoord2f(0, 1);
+    f.glVertex2f(-1, -1);
+    f.glTexCoord2f(1, 1);
+    f.glVertex2f(1, -1);
+    f.glTexCoord2f(1, 0);
+    f.glVertex2f(1, 1);
+    f.glTexCoord2f(0, 0);
+    f.glVertex2f(-1, 1);
+    f.glEnd();
+    f.glPopMatrix();
+    f.glMatrixMode(GL_PROJECTION);
+    f.glPopMatrix();
+    f.glMatrixMode(GL_MODELVIEW);
+    f.glBindTexture(GL_TEXTURE_2D, 0);
+    f.glPopAttrib();
   }
 };
 
@@ -514,6 +505,9 @@ void PathTracer::setScene(const mdl::PathTraceScene& scene)
   }
   d.api.setFog(d.context, fog.data(), uint32_t(fog.size()));
 
+  d.lights = scene.lights;
+  d.lightsSent = false;
+
   if (scene.triangleCount() == 0)
   {
     d.hasWorld = false;
@@ -549,6 +543,7 @@ void PathTracer::setCamera(const gl::Camera& camera)
 {
   auto& d = *m_impl;
   auto c = q2pt_camera_t{};
+  d.cameraPosition = camera.position();
   copyVec(camera.position(), c.origin);
   copyVec(camera.direction(), c.forward);
   copyVec(camera.right(), c.right);
@@ -566,6 +561,91 @@ void PathTracer::setCamera(const gl::Camera& camera)
   c.fov_x = 2.0f * std::atan(tanHalfV * aspect) * 180.0f / float(M_PI);
   c.z_near = camera.nearPlane();
   d.api.setCamera(d.context, &c);
+}
+
+namespace
+{
+
+q2pt_light_t toQ2pt(const mdl::PathTraceScene::Light& light, const float power)
+{
+  using Kind = mdl::PathTraceScene::Light::Kind;
+  auto q = q2pt_light_t{};
+  copyVec(light.origin, q.origin);
+  copyVec(light.color * power, q.color);
+  copyVec(light.direction, q.spot_direction);
+  switch (light.kind)
+  {
+  case Kind::Sphere:
+    // N&C RT Light: _naclightmax is the sphere's size in Q2RTX's irradiance
+    q.kind = Q2PT_LIGHT_SPHERE;
+    q.radius = std::max(light.maxDistance, 0.01f);
+    break;
+  case Kind::Spot:
+    q.kind = Q2PT_LIGHT_WINDOWED_SPOT;
+    q.radius = 1.0f;
+    q.max_distance = std::max(light.maxDistance, 0.01f);
+    q.umbra_angle = std::clamp(light.umbraAngle, 0.01f, 90.0f);
+    q.penumbra_angle = std::clamp(light.penumbraAngle, 0.0f, q.umbra_angle);
+    break;
+  case Kind::Directional:
+    q.kind = Q2PT_LIGHT_DIRECTIONAL;
+    q.radius = 1.0f;
+    break;
+  }
+  return q;
+}
+
+bool sameLights(const std::vector<q2pt_light_t>& a, const std::vector<q2pt_light_t>& b)
+{
+  return a.size() == b.size()
+         && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(a[0])) == 0);
+}
+
+} // namespace
+
+bool PathTracer::updateLights(const double seconds)
+{
+  auto& d = *m_impl;
+
+  auto order = std::vector<size_t>(d.lights.size());
+  for (size_t i = 0; i < order.size(); ++i)
+  {
+    order[i] = i;
+  }
+  constexpr auto maxLights = size_t(32);
+  if (order.size() > maxLights)
+  {
+    std::ranges::partial_sort(order, order.begin() + maxLights, [&](size_t a, size_t b) {
+      return vm::squared_distance(d.lights[a].origin, d.cameraPosition)
+             < vm::squared_distance(d.lights[b].origin, d.cameraPosition);
+    });
+    order.resize(maxLights);
+    std::ranges::sort(order);  // a stable order, so moving the camera alone changes nothing
+  }
+
+  auto animated = false;
+  auto lights = std::vector<q2pt_light_t>{};
+  lights.reserve(order.size());
+  for (const auto i : order)
+  {
+    const auto& light = d.lights[i];
+    animated = animated || (light.style.pattern.size() > 1 && light.style.hz > 0.0f);
+    lights.push_back(toQ2pt(light, light.style.power(seconds)));
+  }
+
+  if (!d.lightsSent || !sameLights(lights, d.sentLights))
+  {
+    const auto r = d.api.setLights(d.context, lights.data(), uint32_t(lights.size()));
+    if (r != Q2PT_OK)
+    {
+      d.logger->log(
+        LogLevel::Warn,
+        "Path tracer: the lights were refused (" + std::to_string(int(r)) + ")");
+    }
+    d.sentLights = std::move(lights);
+    d.lightsSent = true;
+  }
+  return animated;
 }
 
 bool PathTracer::setMaterialAttribute(
@@ -603,7 +683,6 @@ bool PathTracer::render(QOpenGLContext& glContext, const int width, const int he
   {
     if (!d.gl.load(glContext))
     {
-      d.logger->log(LogLevel::Error, "Path tracer: OpenGL has no framebuffer blits");
       return false;
     }
     d.glLoaded = true;
@@ -622,7 +701,7 @@ bool PathTracer::render(QOpenGLContext& glContext, const int width, const int he
     d.triedShared = false;
   }
 
-  if (!d.framebuffer)
+  if (!d.texture)
   {
     if (!d.triedShared)
     {
@@ -648,7 +727,7 @@ bool PathTracer::render(QOpenGLContext& glContext, const int width, const int he
     }
     const auto layout = GLenum{GL_LAYOUT_GENERAL_EXT_};
     d.gl.waitSemaphore(d.readySemaphore, 0, nullptr, 1, &d.texture, &layout);
-    d.blit(width, height);
+    d.draw(*f);
     d.gl.signalSemaphore(d.releaseSemaphore, 0, nullptr, 1, &d.texture, &layout);
     f->glFlush();
     d.firstSharedFrame = false;
@@ -662,7 +741,7 @@ bool PathTracer::render(QOpenGLContext& glContext, const int width, const int he
     f->glBindTexture(GL_TEXTURE_2D, d.texture);
     f->glTexSubImage2D(
       GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, d.pixels.data());
-    d.blit(width, height);
+    d.draw(*f);
   }
   return true;
 }
@@ -716,6 +795,10 @@ std::unique_ptr<PathTracer> PathTracer::create(
 
 void PathTracer::setScene(const mdl::PathTraceScene&) {}
 void PathTracer::setCamera(const gl::Camera&) {}
+bool PathTracer::updateLights(double)
+{
+  return false;
+}
 bool PathTracer::setMaterialAttribute(const std::string&, const std::string&, const std::string&)
 {
   return false;

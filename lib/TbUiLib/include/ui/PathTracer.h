@@ -89,6 +89,13 @@ public:
 
   void setScene(const mdl::PathTraceScene& scene);
   void setCamera(const gl::Camera& camera);
+
+  /**
+   * Sends the scene's lights as they are `seconds` into their light styles: the 32
+   * nearest the camera, as q2pt takes at most 32. Only calls q2pt when they changed.
+   * Returns whether any light animates, so the view knows to keep repainting.
+   */
+  bool updateLights(double seconds);
   bool setMaterialAttribute(
     const std::string& material, const std::string& key, const std::string& value);
   bool setOption(const std::string& name, float value);
