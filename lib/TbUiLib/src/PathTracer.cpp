@@ -190,9 +190,11 @@ struct PathTracer::Impl
   Api api;
   q2pt_context_t* context = nullptr;
   const fs::FileSystem* fileSystem = nullptr;
-  // the map's own .mat beside the map file, read from disk under the name mapMaterialName
+  // the map's own .mat, asked for under mapMaterialName: from disk beside the map file,
+  // or from the game's file system
   std::string mapMaterialName;
   std::filesystem::path mapMaterialDiskPath;
+  std::filesystem::path mapMaterialGamePath;
   Logger* logger = nullptr;
   int width = 0, height = 0;
   bool hasWorld = false;
@@ -272,10 +274,12 @@ struct PathTracer::Impl
   static void* loadFile(void* user, const char* path, size_t* size)
   {
     auto& self = *static_cast<Impl*>(user);
-    auto file = !self.mapMaterialDiskPath.empty() && path == self.mapMaterialName
+    const auto isMapMaterial = !self.mapMaterialName.empty() && path == self.mapMaterialName;
+    auto file = isMapMaterial && !self.mapMaterialDiskPath.empty()
                   ? fs::Disk::openFile(self.mapMaterialDiskPath)
                       | kdl::transform([](auto f) { return std::shared_ptr<fs::File>{f}; })
-                  : self.fileSystem->openFile(path);
+                : isMapMaterial ? self.fileSystem->openFile(self.mapMaterialGamePath)
+                                : self.fileSystem->openFile(path);
     if (file.is_error())
     {
       return nullptr;
@@ -478,21 +482,26 @@ std::unique_ptr<PathTracer> PathTracer::create(
     materialNames.push_back("materials/" + path.filename().string());
   }
 
-  // the map's own materials come last, so they win, as Q2RTX's MAT_ChangeMap does
+  // the map's own materials win, as Q2RTX's MAT_ChangeMap makes them do. q2pt reads every
+  // file as materials/<name> and lets the source path that sorts last win, so the map's
+  // file goes under a name after every materials/*.mat ('~' sorts after letters)
   if (!mapPath.empty())
   {
     const auto stem = mapPath.stem().string();
-    const auto name = "maps/" + stem + ".mat";
     const auto besideMap = mapPath.parent_path() / (stem + ".mat");
+    const auto inGame = std::filesystem::path{"maps"} / (stem + ".mat");
     if (fs::Disk::pathInfo(besideMap) == fs::PathInfo::File)
     {
-      impl->mapMaterialName = name;
       impl->mapMaterialDiskPath = besideMap;
-      materialNames.push_back(name);
     }
-    else if (gameFileSystem.pathInfo(name) == fs::PathInfo::File)
+    else if (gameFileSystem.pathInfo(inGame) == fs::PathInfo::File)
     {
-      materialNames.push_back(name);
+      impl->mapMaterialGamePath = inGame;
+    }
+    if (!impl->mapMaterialDiskPath.empty() || !impl->mapMaterialGamePath.empty())
+    {
+      impl->mapMaterialName = "materials/~map/" + stem + ".mat";
+      materialNames.push_back(impl->mapMaterialName);
     }
   }
 
