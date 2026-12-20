@@ -1,0 +1,184 @@
+# TrenchBroom path-traced upgrade — plan
+
+Forks (2026-12-20):
+- TrenchBroom: github.com/OmegaMinus1/TrenchBroom, cloned at /home/om1/TrenchBroom
+  (master 88e2656a1, after v2026.3-RC1; last release v2026.2). `upstream` = TrenchBroom/TrenchBroom.
+- Q2RTX: github.com/OmegaMinus1/Q2RTX, cloned at /home/om1/Q2RTX
+  (master f2526e9a = v1.8.1 + "project discontinued" readme). `upstream` = NVIDIA/Q2RTX.
+  NVIDIA no longer maintains it, so all further work on it happens in our fork.
+
+Goal: a TrenchBroom that shows the map path traced while you edit, using Q2RTX's renderer.
+The user supplies **true moving PT lights and fog**. This plan builds everything around
+them and leaves a clean slot where they plug in.
+
+## What we start from
+
+**TrenchBroom**
+- C++20, CMake, Qt. Libraries in /home/om1/TrenchBroom/lib (TbRenderLib, TbGlLib, TbUiLib, ...).
+- Every view is a `QOpenGLWidget` using **OpenGL 2.1** functions
+  (/home/om1/TrenchBroom/lib/TbUiLib/include/ui/RenderView.h, MapView3D.h).
+- It has a Quake 2 game config (/home/om1/TrenchBroom/app/TrenchBroom/resources/games/Quake2)
+  with compile tools, but nothing for Q2RTX's materials or lights.
+- Its commit rules are in /home/om1/TrenchBroom/AGENTS.md
+  (Refactor/Cleanup/Prepare/Test/Change prefixes, clang-format, Catch2 tests). We keep to them.
+
+**Q2RTX**
+- C, Vulkan RT, about 25k lines in /home/om1/Q2RTX/src/refresh/vkpt, GLSL in its `shader/` folder.
+- It is welded to a compiled BSP:
+  - Static lights are emissive polygons, sorted into per-cluster light lists using the PVS
+    (bsp_mesh.c, light_lists.h; up to 4096 polygons and 16384 lists).
+  - Dynamic lights: `MAX_LIGHT_SOURCES` 32, spheres and spots (main.c `add_dlights`).
+  - Fog: `MAX_FOG_VOLUMES` 8 axis-aligned boxes, set only from the `fog` console command (fog.c).
+- Both limits are exactly what the user's moving lights and fog replace.
+
+## Recommended route
+
+Two tracks, the cheap one first so there is something useful within days:
+
+1. **Live link:** TrenchBroom drives a running Q2RTX.
+2. **Embedded viewport:** Q2RTX's path tracer inside TrenchBroom's 3D view.
+
+Track 1 uses the real game renderer unchanged, so it also becomes the reference that
+Track 2 is checked against.
+
+### Phase 0: build both as they are (half a day)
+- Build Q2RTX on Linux (`/home/om1/Q2RTX/build`). It needs the Q2 demo or full game data
+  in baseq2, plus `blue_noise.pkz` and `q2rtx_media.pkz`.
+- Build TrenchBroom (`/home/om1/TrenchBroom/build`) and run TbRenderLibTest and TbUiLibTest.
+- Set up Q2 compile tools for the test map: ericw-tools `qbsp -q2bsp`, `vis`, `light`.
+  Q2RTX ignores lightmaps, but it needs the PVS for light lists.
+- Done when: a TrenchBroom-made .map compiles and loads in Q2RTX.
+
+### Phase 1: Q2RTX game profile in TrenchBroom (1–2 days)
+- **Game config:** a new `Q2RTX` profile under /home/om1/TrenchBroom/app/TrenchBroom/resources/games/Q2RTX,
+  copied from Quake2 and adding:
+  - Q2RTX material preview: read `materials/*.mat` and pair the `_n` normal and
+    `_light` emissive maps with each texture.
+  - Emissive surfaces shown bright in the GL view.
+- **Entities (FGD):**
+  - Q2RTX's own keys (sky, `_minlight`).
+  - A `fog_volume` brush entity (colour, half-extinction distance, soft face) that replaces typing `fog` commands.
+  - The user's light and fog entities, which they define. We add the FGD entries and the
+    hooks to carry them; the keys are theirs to name.
+- **Compile profile:** qbsp, vis, then launch Q2RTX on the map.
+- Done when: a Q2RTX map is authored, compiled and launched from TrenchBroom, with fog volumes from entities.
+
+### Phase 2: live link (2–4 days)
+- Q2RTX side (our fork):
+  - A localhost socket, with commands for the camera, reloading the map, and setting fog and lights.
+  - The reload keeps the camera and keeps the GPU resources it can.
+- TrenchBroom side, a `Q2RtxLink` in TbUiLib:
+  - Sends the 3D camera every frame, so the RTX window follows the editor view.
+  - Sends entity property edits at once (fog colour and density, light colour and intensity),
+    with no recompile.
+  - Recompiles and reloads in the background after brush edits (debounced, `qbsp` with `vis -fast`).
+- The user's moving lights and fog go across this link first. That proves their data format
+  before any embedding work.
+- Done when: moving a fog entity's colour slider changes the RTX window live, and brush edits
+  show up after a recompile.
+
+### Phase 3: Q2RTX renderer as a library (1–2 weeks)
+- Split /home/om1/Q2RTX/src/refresh/vkpt into `libq2pt`, with a small C API that has no Quake
+  globals in it:
+  - `pt_create(VkInstance/device or own)`, `pt_set_meshes`, `pt_set_materials`.
+  - `pt_set_camera`, `pt_set_lights`, `pt_set_fog`.
+  - `pt_render(out VkImage)`, `pt_reset_accumulation`.
+- **No BSP:** a triangle-soup world path.
+  - One cluster that sees everything, so every emissive polygon goes in one light list.
+  - Fine for editor-sized maps. Past a few thousand emitters, add a grid of light lists in place of PVS clusters.
+- **Light and fog slot for the user's code:**
+  - `pt_set_lights` and `pt_set_fog` pass the user's structures straight through to their shaders.
+  - The fixed 32 / 8 arrays go behind that interface, and nothing of ours depends on their layout.
+- Q2RTX the game keeps working on top of `libq2pt` ("don't break PT": the game's PT output
+  must match before and after, checked by comparing frames on fixed demo timedemos).
+
+### Phase 4: PT viewport in TrenchBroom (1–2 weeks)
+- A new `PathTraceRenderer` in TbRenderLib feeds `libq2pt`:
+  - TrenchBroom's brush faces as triangles, rebuilt per changed node, not the whole map.
+  - Entity models (md2) as instances.
+  - Materials from the Phase 1 loader.
+- Getting the picture on screen:
+  - Vulkan renders into an exportable image, shared with the GL view through
+    `GL_EXT_memory_object_fd` and `GL_EXT_semaphore_fd`.
+  - Drawn as a full-screen quad, then TrenchBroom's GL overlays (selection, handles, grid,
+    gizmos) are drawn on top as now. So every editor tool keeps working in PT mode.
+  - Fallback where interop is missing: read back to a PBO (slower, still usable).
+- A "Path traced" toggle on the 3D view, beside the existing render modes.
+  - Moving the camera or editing resets accumulation; the picture refines while idle.
+  - Q2RTX's ASVGF denoiser keeps moving views clean.
+- Done when: the 3D view can switch between GL and PT, and you can select, move and clip
+  brushes in PT mode.
+
+### Phase 5: polish
+- A render-scale slider, plus FSR (Q2RTX already ships it) to keep large maps responsive.
+- Physical sky and sun from worldspawn keys.
+- "Render still" to PNG at high sample counts.
+- macOS:
+  - TrenchBroom's GL view and a Vulkan image cannot share memory through MoltenVK.
+  - Use readback there, or later a Metal path beside the Metal work in Torque3D.
+
+## Risks and choices
+- **Licences:**
+  - Q2RTX is GPL-2.0-or-later, TrenchBroom is GPL-3.0-or-later.
+  - Linking `libq2pt` into TrenchBroom is allowed, and the combined program is GPL-3.
+  - Keep the Q2RTX copyright headers and add ours on new and changed files.
+- **Interop:** TrenchBroom uses a shared GL 2.1 context. The memory-object extensions need a
+  context new enough to expose them (NVIDIA and Mesa do on 2.1 compatibility contexts; check
+  in Phase 0).
+- **No upstream PRs** to TrenchBroom or NVIDIA. Both forks develop alone.
+- **GPU runs:** builds and tests first, then ask before anything renders, as with Torque3D.
+
+## The user's piece
+True moving PT lights and fog. This plan gives it:
+- entity definitions and live editing in TrenchBroom (Phases 1–2);
+- the transport to Q2RTX (Phase 2);
+- the `pt_set_lights` / `pt_set_fog` slot in the renderer library, with the old fixed arrays
+  moved behind it (Phase 3).
+
+We don't touch its light sampling or fog shaders.
+
+## Status (2026-12-20)
+
+Both forks are on a local branch `pt-upgrade`. Nothing is committed or pushed yet.
+
+**Phase 0: done.**
+- Both repos build.
+- All 449 TrenchBroom unit tests pass.
+- Q2RTX has its media packs and the shareware data.
+- ericw-tools 2.0.0-alpha11 is in /home/om1/tools/ericw-tools.
+- The test map /home/om1/tools/q2maps/tbtest.map compiles, and the dedicated server loads it.
+- Two GPU checks haven't run, waiting on the user: loading the map in Q2RTX, and GL/Vulkan image sharing.
+
+**Phase 1: mostly done.** In TrenchBroom:
+- A game config can list several package formats (`"packageformat": [ ... ]`).
+- A material can show a replacement image at the size of the texture it replaces
+  (`"materials": { "replacements": [".tga", ".png"] }`), so Q2RTX's high-res .tga files
+  appear with the .wal texture coordinates.
+- New game folder at app/TrenchBroom/resources/games/Q2RTX:
+  - the game config, with .pak and .pkz packages and .tga/.png replacements;
+  - Q2RTX.fgd, which includes Quake2.fgd and adds `fog_volume`;
+  - three compile profiles (qbsp -q2bsp -q2rtx, vis, optional light, copy, launch);
+  - a Q2RTX engine profile.
+- Checked against the real /home/om1/Q2RTX/baseq2: 303 materials load, and e1u1/metal1_1
+  shows 256×256 Q2RTX pixels at its 64×64 .wal size.
+
+In Q2RTX:
+- `fog_volume` brush entities fill the fog volumes when a map loads (fog.c,
+  `vkpt_fog_load_from_bsp`). Map configs can still override them.
+- The game removes `fog_volume` quietly.
+- Tested by running the loader on the compiled test map.
+
+Still to do in Phase 1:
+- glowing (emissive) surfaces shown bright in TrenchBroom's GL view;
+- the user's own light and fog entity keys.
+
+**Phase 3: started.**
+- Q2RTX's path tracer now builds as its own static library, `q2pt`, which the client links.
+  The machine code of all 29 objects and the client's 15,203 symbols are unchanged.
+- The proposed library API is in /home/om1/Q2RTX/inc/q2pt/q2pt.h. It compiles as C11 and C++20.
+  It has built-in lights and fog plus raw `q2pt_set_light_data` / `q2pt_set_fog_data` slots for
+  the user's own light and fog data.
+- /home/om1/Q2RTX/doc/q2pt-dependencies.md lists the 176 engine symbols the library still
+  needs, grouped, with how each group is cut.
+- Next: carry out those cuts group by group, starting with output, memory and strings
+  (no behaviour change), then the BSP-free world path.
