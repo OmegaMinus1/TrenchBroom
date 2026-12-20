@@ -231,29 +231,45 @@ Done since:
     `Q2PT_LIGHT_WINDOWED_SPOT`. This touches the game's shaders and light packing: the
     game's own sphere and spot lights keep the same maths, so a game render comparison
     is the check, not the binary.
-- The helper functions the user's design names but doesn't define (spot attenuation,
-  falloff, windowing) are written as a smooth cone, inverse square and a 4th-power window;
-  they sit together at the top of the N&C block in shader/light_lists.h.
+- The helper functions the user's design names (spot attenuation, falloff, windowing)
+  follow the RTXGI sample path tracer's spot light, which the design was built against:
+  Frostbite's cone, 1/max(d,1)^2 and a 4th-power window. They sit together at the top of
+  the N&C block in shader/light_lists.h.
 
 **Phase 2: replaced.** `q2pt_viewer` and the q2pt link (inc/q2pt/q2pt_link.h) give a
 separate path-traced window fed over localhost, without changing the game. The path-traced
 view inside TrenchBroom (Phase 4) does the same job in-process, so TrenchBroom does not
 send on the link.
 
-**Phase 4: done, not yet seen on the GPU.** Configure with
+**Phase 4: done; checked on the GPU through the log (shared image used, scene loads), the
+picture itself not yet looked at.** Configure with
 `-DQ2PT_ROOT=/home/om1/Q2RTX`; View > Path Tracer > Path Traced 3D View.
 - `PathTraceScene` turns the map into triangles, materials, fog boxes and N&C lights
   (light styles a–z, custom strings, Hz, loop and ping-pong, target_lighttracker aim).
 - `PathTracer` loads libq2pt.so at run time and draws through a shared image, or through
   memory where the driver can't share.
-- Edges, entities, selection and tools are drawn over the picture.
+- Edges, entities, selection and tools are drawn over the picture; the faces fill only the
+  depth buffer, so they hide behind walls.
+- The scene is rebuilt at most every 200 ms while editing.
+- Faces whose texture has not loaded yet assume 64x64 and are rebuilt when it loads.
+- The map's own `<map>.mat` (beside the map, or `maps/<map>.mat` in the game) loads after
+  materials/*.mat and wins.
 
 **Phase 4b: done, not yet tried in the app.** "Edit PBR Material..." in the material
 browser opens the editor; its changes show live in the path-traced view and save to
-`<mod>/materials/<mod>.mat`.
+`<mod>/materials/<mod>.mat`. The image browse button also lists the game's images,
+inside .pak and .pkz packages too.
+
+**Entity definitions.** Q2RTX.fgd has the N&C RT Light keys on `light` (taken from the
+user's own inspector) and `target_lighttracker`; Q2RTX's copy of Quake2.fgd leaves its
+`light` out. The colour picker keeps the brightness of `_color` values above 1.
 
 **Phase 5: partly done.** Render scale and Save Still are in View > Path Tracer. Worldspawn
 sky/sun keys are left: they need key names.
+
+**Left:** worldspawn sky/sun keys (names), moving brush entities in the view
+(`q2pt_set_instances` is there, TrenchBroom doesn't drive it), Windows and macOS, and a
+look at the picture, the material editor and the entity inspector in the app.
 
 TrenchBroom reads and writes Q2RTX .mat files (`PbrMaterialFile`), keeping comments and
 order; baseq2.mat (2,388 materials) round-trips byte for byte.
