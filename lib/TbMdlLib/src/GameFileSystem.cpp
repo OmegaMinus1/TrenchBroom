@@ -200,8 +200,17 @@ void GameFileSystem::addFileSystemPackages(
   const GameConfig& config, const std::filesystem::path& searchPath, Logger& logger)
 {
   const auto& fileSystemConfig = config.fileSystemConfig;
-  const auto& packageFormatConfig = fileSystemConfig.packageFormat;
+  for (const auto& packageFormatConfig : fileSystemConfig.packageFormats)
+  {
+    addFileSystemPackages(packageFormatConfig, searchPath, logger);
+  }
+}
 
+void GameFileSystem::addFileSystemPackages(
+  const PackageFormatConfig& packageFormatConfig,
+  const std::filesystem::path& searchPath,
+  Logger& logger)
+{
   const auto& packageExtensions = packageFormatConfig.extensions;
   const auto& packageFormat = packageFormatConfig.format;
 

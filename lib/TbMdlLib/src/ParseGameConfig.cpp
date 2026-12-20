@@ -451,6 +451,18 @@ PackageFormatConfig parsePackageFormatConfig(const el::Value& value)
   };
 }
 
+std::vector<PackageFormatConfig> parsePackageFormatConfigs(const el::Value& value)
+{
+  if (value.type() == el::ValueType::Array)
+  {
+    return value.arrayValue() | std::views::transform([](const auto& v) {
+             return parsePackageFormatConfig(v);
+           })
+           | kdl::ranges::to<std::vector>();
+  }
+  return {parsePackageFormatConfig(value)};
+}
+
 std::vector<std::filesystem::path> parseMaterialExtensions(const el::Value& value)
 {
   if (const auto extensions = value.atOrDefault("extensions");
@@ -480,7 +492,7 @@ FileSystemConfig parseFileSystemConfig(const el::Value& value)
 {
   return FileSystemConfig{
     std::filesystem::path{value.at("searchpath").stringValue()},
-    parsePackageFormatConfig(value.at("packageformat")),
+    parsePackageFormatConfigs(value.at("packageformat")),
   };
 }
 

@@ -47,6 +47,7 @@ namespace mdl
 {
 struct EnvironmentConfig;
 struct GameConfig;
+struct PackageFormatConfig;
 
 class GameFileSystem : public fs::FileSystem
 {
@@ -109,6 +110,10 @@ private:
   void addFileSystemPath(const std::filesystem::path& path, Logger& logger);
   void addFileSystemPackages(
     const GameConfig& config, const std::filesystem::path& searchPath, Logger& logger);
+  void addFileSystemPackages(
+    const PackageFormatConfig& packageFormatConfig,
+    const std::filesystem::path& searchPath,
+    Logger& logger);
 
   void mountWads(
     const std::filesystem::path& rootPath,

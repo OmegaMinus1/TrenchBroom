@@ -57,9 +57,10 @@ struct PackageFormatConfig
 struct FileSystemConfig
 {
   std::filesystem::path searchPath;
-  PackageFormatConfig packageFormat;
+  // Packages of every listed format are mounted, format by format in the given order.
+  std::vector<PackageFormatConfig> packageFormats;
 
-  kdl_reflect_decl(FileSystemConfig, searchPath, packageFormat);
+  kdl_reflect_decl(FileSystemConfig, searchPath, packageFormats);
 };
 
 struct MaterialConfig
