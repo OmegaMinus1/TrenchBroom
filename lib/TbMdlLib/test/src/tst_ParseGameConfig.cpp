@@ -1076,7 +1076,7 @@ TEST_CASE("GameConfigParser")
 
   SECTION("filesystem")
   {
-    SECTION("parseMultiplePackageFormats")
+    SECTION("parseMultiplePackageFormatsAndReplacements")
     {
       const auto config = R"(
 {
@@ -1090,11 +1090,18 @@ TEST_CASE("GameConfigParser")
             { "extensions": [ ".pkz", ".zip" ], "format": "zip" }
         ]
     },
-    "materials": { "root": "textures", "extensions": [".wal"] },
+    "materials": {
+        "root": "textures",
+        "extensions": [".wal"],
+        "replacements": [".tga", ".png"]
+    },
     "entities": { "definitions": [], "defaultcolor": "0.6 0.6 0.6 1.0" }
 }
 )";
 
+      CHECK(
+        parseGameConfig(config).value().materialConfig.replacementExtensions
+        == std::vector<std::filesystem::path>{".tga", ".png"});
       CHECK(
         parseGameConfig(config).value().fileSystemConfig
         == mdl::FileSystemConfig{

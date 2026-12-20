@@ -72,9 +72,19 @@ struct MaterialConfig
   std::filesystem::path shaderSearchPath;
   // Glob patterns used to match material names for exclusion
   std::vector<std::string> excludes;
+  // Extensions of replacement images: if one exists next to a material's texture, its
+  // pixels are shown instead, at the texture's size (e.g. Q2RTX's .tga for each .wal)
+  std::vector<std::filesystem::path> replacementExtensions = {};
 
   kdl_reflect_decl(
-    MaterialConfig, root, extensions, palette, property, shaderSearchPath, excludes);
+    MaterialConfig,
+    root,
+    extensions,
+    palette,
+    property,
+    shaderSearchPath,
+    excludes,
+    replacementExtensions);
 };
 
 struct EntityConfig

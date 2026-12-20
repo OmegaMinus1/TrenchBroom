@@ -262,15 +262,68 @@ Result<gl::Texture> findAndLoadTexture(
     });
 }
 
+/**
+ * Loads the first replacement image found next to the given texture and gives it the
+ * texture's size and embedded defaults, so that texture coordinates stay the same.
+ * Returns the texture unchanged if there is no replacement or it cannot be loaded.
+ */
+gl::Texture replaceTexture(
+  gl::Texture texture,
+  const std::filesystem::path& texturePath,
+  const std::string& name,
+  const std::vector<std::filesystem::path>& replacementExtensions,
+  const fs::FileSystem& fs,
+  const std::optional<Palette>& palette,
+  Logger& logger)
+{
+  for (const auto& extension : replacementExtensions)
+  {
+    const auto replacementPath = kdl::path_replace_extension(texturePath, extension);
+    if (fs.pathInfo(replacementPath) == fs::PathInfo::File)
+    {
+      auto replacement =
+        loadTexture(replacementPath, name, fs, palette)
+        | kdl::transform([&](auto replacementTexture) {
+            replacementTexture.setLogicalSize(texture.width(), texture.height());
+            replacementTexture.setEmbeddedDefaults(texture.embeddedDefaults());
+            return std::optional{std::move(replacementTexture)};
+          })
+        | kdl::transform_error([&](auto e) -> std::optional<gl::Texture> {
+            logger.warn() << fmt::format(
+              "Could not load replacement image '{}': {}", replacementPath, e.msg);
+            return std::nullopt;
+          })
+        | kdl::value();
+      if (replacement)
+      {
+        return std::move(*replacement);
+      }
+    }
+  }
+  return texture;
+}
+
 TextureLoader makeTextureLoader(
   const std::filesystem::path& path,
   const std::string& name,
   const std::vector<std::filesystem::path>& extensions,
+  std::vector<std::filesystem::path> replacementExtensions,
   Logger& logger)
 {
-  return [&, path, name](const auto& assetSources) -> Result<gl::Texture> {
+  return [&, path, name, replacementExtensions = std::move(replacementExtensions)](
+           const auto& assetSources) -> Result<gl::Texture> {
     const auto& fs = assetSources.fileSystem();
     return findAndLoadTexture(path, name, extensions, fs, assetSources.palette())
+           | kdl::transform([&](auto texture) {
+               return replaceTexture(
+                 std::move(texture),
+                 path,
+                 name,
+                 replacementExtensions,
+                 fs,
+                 assetSources.palette(),
+                 logger);
+             })
            | kdl::or_else([&](auto e) -> Result<gl::Texture> {
                logger.error() << fmt::format(
                  "Could not load texture '{}': {}", path, e.msg);
@@ -292,7 +345,12 @@ Result<gl::Material> loadTextureMaterial(
   auto name = getMaterialNameFromPathSuffix(texturePath, prefixLength);
 
   auto textureLoader =
-    makeTextureLoader(texturePath, name, materialConfig.extensions, logger);
+    makeTextureLoader(
+      texturePath,
+      name,
+      materialConfig.extensions,
+      materialConfig.replacementExtensions,
+      logger);
   auto textureResource = createResource(
     TextureKey{texturePath, TextureKind::MaterialTexture}, std::move(textureLoader));
 

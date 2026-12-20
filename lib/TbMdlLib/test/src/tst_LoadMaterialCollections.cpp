@@ -290,6 +290,58 @@ TEST_CASE("LoadMaterialCollections")
       CHECK(material.texture()->width() == 1);
     }
 
+    SECTION("a replacement image is shown at the size of the texture it replaces")
+    {
+      auto env = fs::TestEnvironment{[](auto& e) { e.createDirectory("textures"); }};
+      std::filesystem::copy_file(
+        fixtureRoot / "test/mdl/LoadImageTexture/707x710.png",
+        env.dir() / "textures/wall.png");
+
+      const auto replacementConfig = mdl::MaterialConfig{
+        "textures",
+        {".png"},
+        "",
+        std::nullopt,
+        "scripts",
+        {},
+        {".jpg"},
+      };
+
+      SECTION("without a replacement image, the texture is loaded as it is")
+      {
+        const auto envFs = fs::DiskFileSystem{env.dir()};
+        const auto assetSources = GameAssetSources{envFs, replacementConfig};
+        const auto material =
+          loadMaterialSync(assetSources, "textures/wall.png", logger) | kdl::value();
+        const auto* texture = material.texture();
+        REQUIRE(texture);
+        CHECK(texture->width() == 707u);
+        CHECK(texture->height() == 710u);
+        CHECK(texture->imageWidth() == 707u);
+        CHECK(texture->imageHeight() == 710u);
+      }
+
+      SECTION("with a replacement image, its pixels are used at the texture's size")
+      {
+        std::filesystem::copy_file(
+          fixtureRoot
+            / "test/mdl/LoadMaterialCollections/shaders/shader_with_image/textures/"
+              "test/editor_image.jpg",
+          env.dir() / "textures/wall.jpg");
+
+        const auto envFs = fs::DiskFileSystem{env.dir()};
+        const auto assetSources = GameAssetSources{envFs, replacementConfig};
+        const auto material =
+          loadMaterialSync(assetSources, "textures/wall.png", logger) | kdl::value();
+        const auto* texture = material.texture();
+        REQUIRE(texture);
+        CHECK(texture->width() == 707u);
+        CHECK(texture->height() == 710u);
+        CHECK(texture->imageWidth() == 128u);
+        CHECK(texture->imageHeight() == 128u);
+      }
+    }
+
     SECTION("a Quake 3 shader stage's alphaFunc sets Material::effectiveAlphaFunc")
     {
       auto shader = Quake3Shader{};

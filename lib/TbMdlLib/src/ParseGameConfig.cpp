@@ -485,6 +485,7 @@ MaterialConfig parseMaterialConfig(const el::Value& value)
                                 : std::nullopt,
     std::filesystem::path{value.atOrDefault("shaderSearchPath").stringValue()},
     value.atOrDefault("excludes").asStringList(),
+    extensionsToPaths(value.atOrDefault("replacements").asStringList()),
   };
 }
 
