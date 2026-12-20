@@ -264,7 +264,8 @@ Result<gl::Texture> findAndLoadTexture(
 
 /**
  * Loads the first replacement image found next to the given texture and gives it the
- * texture's size and embedded defaults, so that texture coordinates stay the same.
+ * texture's size, embedded defaults and alpha domain, so that texture coordinates and
+ * transparency stay the same.
  * Returns the texture unchanged if there is no replacement or it cannot be loaded.
  */
 gl::Texture replaceTexture(
@@ -286,6 +287,10 @@ gl::Texture replaceTexture(
         | kdl::transform([&](auto replacementTexture) {
             replacementTexture.setLogicalSize(texture.width(), texture.height());
             replacementTexture.setEmbeddedDefaults(texture.embeddedDefaults());
+            // the texture decides transparency: Q2RTX keeps material data, not
+            // transparency, in its .tga alpha, so a graduated alpha there would draw
+            // solid walls see-through
+            replacementTexture.setAlphaDomain(texture.alphaDomain());
             return std::optional{std::move(replacementTexture)};
           })
         | kdl::transform_error([&](auto e) -> std::optional<gl::Texture> {

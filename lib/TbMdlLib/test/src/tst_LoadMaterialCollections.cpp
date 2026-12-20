@@ -26,6 +26,7 @@
 #include "fs/VirtualFileSystem.h"
 #include "fs/WadFileSystem.h"
 #include "gl/MaterialCollection.h"
+#include "img/ImageAlphaDomain.h"
 #include "gl/Resource.h"
 #include "gl/Texture.h"
 #include "mdl/AssetSources.h"
@@ -339,6 +340,32 @@ TEST_CASE("LoadMaterialCollections")
         CHECK(texture->height() == 710u);
         CHECK(texture->imageWidth() == 128u);
         CHECK(texture->imageHeight() == 128u);
+      }
+
+      SECTION("a replacement's alpha does not make an opaque texture transparent")
+      {
+        const auto pngReplacementConfig = mdl::MaterialConfig{
+          "textures", {".jpg"}, "", std::nullopt, "scripts", {}, {".png"}};
+        std::filesystem::copy_file(
+          fixtureRoot
+            / "test/mdl/LoadMaterialCollections/shaders/shader_with_image/textures/"
+              "test/editor_image.jpg",
+          env.dir() / "textures/opaque.jpg");
+        std::filesystem::copy_file(
+          fixtureRoot / "test/mdl/LoadMaterialCollections/graduated_alpha.png",
+          env.dir() / "textures/opaque.png");
+
+        const auto envFs = fs::DiskFileSystem{env.dir()};
+        const auto assetSources = GameAssetSources{envFs, pngReplacementConfig};
+        const auto material =
+          loadMaterialSync(assetSources, "textures/opaque.jpg", logger) | kdl::value();
+        const auto* texture = material.texture();
+        REQUIRE(texture);
+        CHECK(texture->imageWidth() == 4u);
+        CHECK(texture->alphaDomain() == img::ImageAlphaDomain::Opaque);
+        CHECK(
+          material.effectiveBlendFunc().enable
+          != gl::MaterialBlendFunc::Enable::UseFactors);
       }
     }
 
