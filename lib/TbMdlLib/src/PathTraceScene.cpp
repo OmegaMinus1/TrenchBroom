@@ -36,6 +36,8 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cmath>
+#include <map>
 #include <optional>
 #include <sstream>
 
@@ -95,10 +97,71 @@ std::optional<float> parseFloat(const std::string* value)
   return end != value->c_str() ? std::optional{f} : std::nullopt;
 }
 
+std::optional<vm::vec3f> parseVec3(const std::string* value)
+{
+  if (!value)
+  {
+    return std::nullopt;
+  }
+  auto in = std::istringstream{*value};
+  auto v = vm::vec3f{};
+  if (in >> v[0] >> v[1] >> v[2])
+  {
+    return v;
+  }
+  return std::nullopt;
+}
+
+bool isNacLight(const Entity& entity)
+{
+  if (entity.classname() != "light")
+  {
+    return false;
+  }
+  for (const auto& property : entity.properties())
+  {
+    if (startsWith(property.key(), "_nac"))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+vm::vec3f entityCenter(const EntityNode& node)
+{
+  return node.hasChildren() ? vm::vec3f{node.logicalBounds().center()}
+                            : vm::vec3f{node.entity().origin()};
+}
+
 class Builder
 {
 public:
   PathTraceScene scene;
+
+  std::vector<const EntityNode*> lights;
+  std::map<std::string, const EntityNode*, std::less<>> named;
+
+  void addEntity(const EntityNode& entityNode)
+  {
+    const auto& entity = entityNode.entity();
+    if (const auto* name = entity.property("targetname"); name && !name->empty())
+    {
+      named.emplace(*name, &entityNode);
+    }
+    if (isNacLight(entity) && entityNode.visible())
+    {
+      lights.push_back(&entityNode);
+    }
+  }
+
+  void addLights()
+  {
+    for (const auto* node : lights)
+    {
+      scene.lights.push_back(makeLight(node->entity()));
+    }
+  }
 
   void addBrush(const Brush& brush)
   {
@@ -154,6 +217,83 @@ public:
   }
 
 private:
+  float floatKey(const Entity& entity, const std::string& key, const float fallback) const
+  {
+    return parseFloat(entity.property(key)).value_or(fallback);
+  }
+
+  std::optional<vm::vec3f> trackerPosition(const Entity& light) const
+  {
+    const auto* target = light.property("target");
+    if (!target || target->empty())
+    {
+      return std::nullopt;
+    }
+    const auto it = named.find(*target);
+    if (it == named.end() || it->second->entity().classname() != "target_lighttracker")
+    {
+      return std::nullopt;
+    }
+    const auto& tracker = it->second->entity();
+    if (floatKey(tracker, "ltMode", 0.0f) == 1.0f)
+    {
+      // mode 1: the entity it moves with, plus the mapper's offset
+      auto base = entityCenter(*it->second);
+      if (const auto* movewith = tracker.property("movewith"))
+      {
+        if (const auto m = named.find(*movewith); m != named.end())
+        {
+          base = entityCenter(*m->second);
+        }
+      }
+      return base + parseVec3(tracker.property("ltAttachOffset")).value_or(vm::vec3f{});
+    }
+    return entityCenter(*it->second);
+  }
+
+  PathTraceScene::Light makeLight(const Entity& entity) const
+  {
+    using Kind = PathTraceScene::Light::Kind;
+    auto light = PathTraceScene::Light{};
+    const auto type = int(floatKey(entity, "_naclighttype", 0.0f));
+    light.kind = type == 1 ? Kind::Spot : type == 2 ? Kind::Directional : Kind::Sphere;
+    light.origin = vm::vec3f{entity.origin()};
+
+    const auto color = parseVec3(entity.property("_color")).value_or(vm::vec3f{1, 1, 1});
+    light.color = color * floatKey(entity, "_naclightpow", 1.0f);
+    light.maxDistance =
+      floatKey(entity, "_naclightmax", light.kind == Kind::Spot ? 100.0f : 1.0f);
+    light.umbraAngle = std::clamp(floatKey(entity, "_nacumbraangle", 4.0f), 0.0f, 90.0f);
+    light.penumbraAngle =
+      std::clamp(floatKey(entity, "_nacpenumbraangle", 3.0f), 0.0f, light.umbraAngle);
+
+    // _nacdirection points back at the light (Down = 0 0 1)
+    auto direction = -parseVec3(entity.property("_nacdirection")).value_or(vm::vec3f{0, 0, 1});
+    if (const auto tracker = trackerPosition(entity))
+    {
+      direction = *tracker - light.origin;
+    }
+    light.direction =
+      vm::squared_length(direction) > 0.0f ? vm::normalize(direction) : vm::vec3f{0, 0, -1};
+
+    auto& style = light.style;
+    style.hz = std::clamp(floatKey(entity, "_nacHz", 30.0f), 0.0f, 1000.0f);
+    style.loop = floatKey(entity, "_nacCustomLoopEnabled", 1.0f) != 0.0f;
+    style.pingPong = floatKey(entity, "_nacCustomToggleEnabled", 0.0f) != 0.0f;
+    const auto* custom = entity.property("_nacCustom");
+    if (custom && !custom->empty() && floatKey(entity, "_nacCustomEnabled", 0.0f) != 0.0f)
+    {
+      style.pattern = *custom;
+    }
+    else
+    {
+      // style 0 is a steady light: full power
+      const auto preset = int(floatKey(entity, "style", 0.0f));
+      style.pattern = preset != 0 ? std::string{builtInLightStyle(preset)} : std::string{};
+    }
+    return light;
+  }
+
   uint32_t materialIndex(const BrushFace& face)
   {
     auto material = PathTraceScene::Material{
@@ -204,6 +344,64 @@ private:
 
 } // namespace
 
+float PathTraceScene::LightStyle::power(const double seconds) const
+{
+  if (pattern.empty())
+  {
+    return 1.0f;
+  }
+  const auto n = int64_t(pattern.size());
+  auto frame = hz > 0.0f ? int64_t(std::floor(std::max(seconds, 0.0) * double(hz))) : 0;
+  if (pingPong && n > 1)
+  {
+    const auto period = 2 * n - 2;
+    frame = loop ? frame % period : std::min(frame, period);
+    frame = frame < n ? frame : period - frame;
+  }
+  else
+  {
+    frame = loop ? frame % n : std::min(frame, n - 1);
+  }
+  const auto c = std::tolower(static_cast<unsigned char>(pattern[size_t(frame)]));
+  return std::clamp(float(c - 'a') / 25.0f, 0.0f, 1.0f);
+}
+
+std::string_view builtInLightStyle(const int style)
+{
+  // Quake 2's worldspawn light styles
+  switch (style)
+  {
+  case 0:
+    return "m";
+  case 1:
+    return "mmnmmommommnonmmonqnmmo";
+  case 2:
+    return "abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcba";
+  case 3:
+    return "mmmmmaaaaammmmmaaaaaabcdefgabcdefg";
+  case 4:
+    return "mamamamamama";
+  case 5:
+    return "jklmnopqrstuvwxyzyxwvutsrqponmlkj";
+  case 6:
+    return "nmonqnmomnmomomno";
+  case 7:
+    return "mmmaaaabcdefgmmmmaaaammmaamm";
+  case 8:
+    return "mmmaaammmaaammmabcdefaaaammmmabcdefmmmaaaa";
+  case 9:
+    return "aaaaaaaazzzzzzzz";
+  case 10:
+    return "mmamammmmammamamaaamammma";
+  case 11:
+    return "abcdefghijklmnopqrrqponmlkjihgfedcba";
+  case 63:
+    return "a";
+  default:
+    return {};
+  }
+}
+
 PathTraceScene buildPathTraceScene(const Node& root)
 {
   auto builder = Builder{};
@@ -224,6 +422,7 @@ PathTraceScene buildPathTraceScene(const Node& root)
       }
     },
     [&](auto&& thisLambda, const EntityNode& entityNode) {
+      builder.addEntity(entityNode);
       const auto& classname = entityNode.entity().classname();
       if (classname == "fog_volume")
       {
@@ -241,6 +440,7 @@ PathTraceScene buildPathTraceScene(const Node& root)
       }
     },
     [](const PatchNode&) {}));
+  builder.addLights();
   return std::move(builder.scene);
 }
 

@@ -143,6 +143,124 @@ TEST_CASE("PathTraceScene")
     CHECK(volume.softface == 6);
   }
 
+  SECTION("N&C lights")
+  {
+    using Kind = PathTraceScene::Light::Kind;
+    layer.addChild(std::make_unique<EntityNode>(Entity{{
+      {"classname", "light"},
+      {"origin", "10 20 30"},
+      {"light", "300"},
+    }}));  // a plain light: not one of ours
+    layer.addChild(std::make_unique<EntityNode>(Entity{{
+      {"classname", "light"},
+      {"origin", "-166 -488 234"},
+      {"_color", "0.5 0.5 0.5"},
+      {"_naclighttype", "0"},
+      {"_naclightpow", "4"},
+      {"_naclightmax", "5"},
+    }}));
+    layer.addChild(std::make_unique<EntityNode>(Entity{{
+      {"classname", "light"},
+      {"origin", "0 0 100"},
+      {"_color", "8000 0 0"},
+      {"_naclighttype", "1"},
+      {"_nacdirection", "1 0 0"},
+      {"_nacumbraangle", "30"},
+      {"_nacpenumbraangle", "40"},
+    }}));
+    layer.addChild(std::make_unique<EntityNode>(Entity{{
+      {"classname", "light"},
+      {"origin", "0 0 100"},
+      {"_naclighttype", "2"},
+      {"target", "look"},
+    }}));
+    layer.addChild(std::make_unique<EntityNode>(Entity{{
+      {"classname", "target_lighttracker"},
+      {"targetname", "look"},
+      {"origin", "0 50 100"},
+    }}));
+
+    const auto scene = buildPathTraceScene(world);
+    REQUIRE(scene.lights.size() == 3);
+
+    const auto& sphere = scene.lights[0];
+    CHECK(sphere.kind == Kind::Sphere);
+    CHECK(sphere.origin == vm::vec3f{-166, -488, 234});
+    CHECK(sphere.color == vm::vec3f{2, 2, 2});
+    CHECK(sphere.maxDistance == 5.0f);
+    CHECK(sphere.style.pattern.empty());
+
+    const auto& spot = scene.lights[1];
+    CHECK(spot.kind == Kind::Spot);
+    CHECK(spot.color == vm::vec3f{8000, 0, 0});  // not clamped
+    CHECK(spot.direction == vm::vec3f{-1, 0, 0});  // "Forward = 1 0 0" travels along -x
+    CHECK(spot.maxDistance == 100.0f);
+    CHECK(spot.umbraAngle == 30.0f);
+    CHECK(spot.penumbraAngle == 30.0f);  // never wider than the umbra
+
+    const auto& directional = scene.lights[2];
+    CHECK(directional.kind == Kind::Directional);
+    CHECK(directional.direction == vm::vec3f{0, 1, 0});  // at the tracker
+  }
+
+  SECTION("_nacdirection Down = 0 0 1 travels down")
+  {
+    layer.addChild(std::make_unique<EntityNode>(Entity{{
+      {"classname", "light"},
+      {"_naclighttype", "1"},
+      {"_nacdirection", "0 0 1"},
+    }}));
+    const auto scene = buildPathTraceScene(world);
+    REQUIRE(scene.lights.size() == 1);
+    CHECK(scene.lights[0].direction == vm::vec3f{0, 0, -1});
+  }
+
+  SECTION("light styles")
+  {
+    layer.addChild(std::make_unique<EntityNode>(Entity{{
+      {"classname", "light"},
+      {"_naclighttype", "0"},
+      {"style", "9"},
+    }}));
+    layer.addChild(std::make_unique<EntityNode>(Entity{{
+      {"classname", "light"},
+      {"_naclighttype", "0"},
+      {"style", "9"},
+      {"_nacCustom", "az"},
+      {"_nacCustomEnabled", "1"},
+      {"_nacHz", "10"},
+    }}));
+    const auto scene = buildPathTraceScene(world);
+    REQUIRE(scene.lights.size() == 2);
+    CHECK(scene.lights[0].style.pattern == builtInLightStyle(9));
+    CHECK(scene.lights[1].style.pattern == "az");
+    CHECK(scene.lights[1].style.hz == 10.0f);
+  }
+
+  SECTION("light style power")
+  {
+    auto style = PathTraceScene::LightStyle{};
+    CHECK(style.power(12.3) == 1.0f);
+
+    style.pattern = "amz";
+    style.hz = 10.0f;
+    CHECK(style.power(0.0) == 0.0f);
+    CHECK(style.power(0.15) == 12.0f / 25.0f);  // 'm', about half: "power 10, m is 5"
+    CHECK(style.power(0.25) == 1.0f);
+    CHECK(style.power(0.35) == 0.0f);  // loops
+
+    style.loop = false;
+    CHECK(style.power(5.0) == 1.0f);  // holds the last frame
+
+    style.loop = true;
+    style.pingPong = true;  // a m z m a m z ...
+    CHECK(style.power(0.35) == 12.0f / 25.0f);
+    CHECK(style.power(0.45) == 0.0f);
+
+    style.hz = 0.0f;
+    CHECK(style.power(3.0) == 0.0f);  // holds the first frame
+  }
+
   SECTION("brush entities other than triggers are geometry")
   {
     auto door = std::make_unique<EntityNode>(Entity{{{"classname", "func_door"}}});

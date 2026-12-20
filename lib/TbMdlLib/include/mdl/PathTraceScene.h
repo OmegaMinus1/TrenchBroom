@@ -40,6 +40,8 @@ class Node;
  * - fog_volume brush entities become fog boxes (the bounds of their brushes) instead of
  *   geometry, with the keys Q2RTX reads (color, half_extinction, softface).
  * - Materials are the distinct (name, surface flags, value) combinations.
+ * - `light` entities with N&C RT Light keys (_naclighttype, _nacdirection, ...) become
+ *   lights; a `target` naming a target_lighttracker aims spots and directional lights at it.
  */
 struct PathTraceScene
 {
@@ -59,6 +61,44 @@ struct PathTraceScene
     bool operator==(const Material&) const = default;
   };
 
+  /** How a light's power changes over time: a Quake light style string, 'a' = 0 to
+   * 'z' = full power. */
+  struct LightStyle
+  {
+    std::string pattern;  // empty: always full power
+    float hz = 30.0f;     // frames a second; 0 holds the first frame
+    bool loop = true;     // false: play once and hold the last frame
+    bool pingPong = false;
+
+    /** The power, 0 to 1, after `seconds`. */
+    float power(double seconds) const;
+
+    bool operator==(const LightStyle&) const = default;
+  };
+
+  /**
+   * An N&C RT Light: a `light` entity with any `_nac` key. The path tracer samples these
+   * like the game's moving lights.
+   */
+  struct Light
+  {
+    enum class Kind
+    {
+      Sphere = 0,
+      Spot = 1,
+      Directional = 2,
+    };
+
+    Kind kind = Kind::Sphere;
+    vm::vec3f origin;
+    vm::vec3f color;      // _color times _naclightpow, unclamped
+    float maxDistance = 1.0f;
+    vm::vec3f direction = {0, 0, -1};  // the way the light travels
+    float umbraAngle = 4.0f;           // degrees, outer half-angle
+    float penumbraAngle = 3.0f;        // degrees, inner half-angle
+    LightStyle style;
+  };
+
   struct FogVolume
   {
     vm::vec3f mins, maxs;
@@ -68,6 +108,7 @@ struct PathTraceScene
   };
 
   std::vector<Material> materials;
+  std::vector<Light> lights;
   std::vector<Vertex> vertices;
   std::vector<uint32_t> indices;          // 3 per triangle
   std::vector<uint32_t> materialIndices;  // 1 per triangle
@@ -75,6 +116,9 @@ struct PathTraceScene
 
   size_t triangleCount() const { return materialIndices.size(); }
 };
+
+/** Quake 2's built-in light styles, by the `style` key; empty for unknown numbers. */
+std::string_view builtInLightStyle(int style);
 
 /** Builds the scene from a node and its descendants, usually the world node. */
 PathTraceScene buildPathTraceScene(const Node& root);
